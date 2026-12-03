@@ -6,17 +6,29 @@
     .editor-layout { display: flex; height: calc(100vh - 90px); padding: 16px; gap: 16px; box-sizing: border-box; }
     .panel { background: #fff; border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); display: flex; flex-direction: column; border: 1px solid var(--border-color); }
     
-    .toolbar-left { width: 72px; align-items: center; padding: 16px 0; gap: 8px; flex-shrink: 0; }
+    .toolbar-left { width: 72px; align-items: center; padding: 16px 0; gap: 8px; flex-shrink: 0; z-index: 10; }
     .tool-btn { width: 48px; height: 48px; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; color: var(--text-muted); transition: all 0.2s; cursor: pointer; background: transparent; border: none; }
     .tool-btn:hover { background: #FCE6FF; color: var(--color-purple); }
     .tool-btn.active { background: var(--color-purple); color: #fff; box-shadow: 0 4px 12px rgba(228, 98, 251, 0.4); }
     .divider-h { width: 32px; height: 1px; background: var(--border-color); margin: 8px 0; }
     
-    .canvas-area { flex: 1; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; border-radius: var(--radius-lg); background: #E1E4E8; }
-    .canvas-wrapper { background: #fff; box-shadow: 0 10px 30px rgba(0,0,0,0.2); position: relative; }
+    /* Зона холста с прокруткой */
+    .canvas-area { 
+        flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; 
+        position: relative; overflow: auto; border-radius: var(--radius-lg); background: #E1E4E8; padding: 20px;
+    }
+    .canvas-wrapper { 
+        background: #fff; box-shadow: 0 10px 30px rgba(0,0,0,0.2); position: relative; 
+        transform-origin: center center; transition: transform 0.1s ease-out;
+    }
+    
     #memeCanvas { display: block; cursor: default; }
-    #memeCanvas.drawing { cursor: crosshair; }
     #memeCanvas.movable { cursor: move; }
+    
+    /* Курсор-кисть */
+    #memeCanvas.drawing { 
+        cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>') 2 22, crosshair; 
+    }
     
     .panel-right { width: 340px; flex-shrink: 0; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
     .panel-section { background: #fff; border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); padding: 20px; border: 1px solid var(--border-color); }
@@ -24,9 +36,9 @@
     
     .prop-group { margin-bottom: 16px; }
     .prop-label { font-size: 13px; font-weight: 600; color: var(--text-muted); margin-bottom: 8px; display: block; }
-    .input-text, .input-select { width: 100%; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 8px; font-family: inherit; font-size: 14px; outline: none; }
+    .input-text, .input-select { width: 100%; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 8px; font-family: inherit; font-size: 14px; outline: none; box-sizing: border-box;}
     .input-text:focus, .input-select:focus { border-color: var(--color-purple); }
-    .prop-row { display: flex; gap: 8px; }
+    .prop-row { display: flex; gap: 8px; align-items: flex-end; }
     .input-color-wrapper { width: 40px; height: 40px; border-radius: 8px; border: 1px solid var(--border-color); overflow: hidden; padding: 2px; cursor: pointer; flex-shrink: 0; }
     .input-color { width: 100%; height: 100%; border: none; cursor: pointer; padding: 0; }
     
@@ -38,9 +50,7 @@
     .btn-layer-ctrl { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border-radius: 4px; color: var(--text-muted); cursor: pointer; background: none; border: none; font-size: 14px; }
     .btn-layer-ctrl:hover { background: rgba(0,0,0,0.05); color: var(--text-main); }
     
-    .btn-floating { position: absolute; top: 20px; right: 20px; display: flex; gap: 10px; z-index: 10; }
-    
-    .sticker-panel { position: absolute; top: 60px; left: 80px; background: #fff; border-radius: var(--radius-md); box-shadow: 0 10px 30px rgba(0,0,0,0.2); padding: 16px; display: none; z-index: 20; width: 360px; max-height: 400px; overflow-y: auto; }
+    .sticker-panel { position: absolute; top: 80px; left: 100px; background: #fff; border-radius: var(--radius-md); box-shadow: 0 10px 30px rgba(0,0,0,0.2); padding: 16px; display: none; z-index: 20; width: 360px; max-height: 400px; overflow-y: auto; }
     .sticker-panel.active { display: block; }
     .sticker-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
     .sticker-item { width: 70px; height: 70px; display: flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 8px; transition: 0.2s; background: #F8F9FA; padding: 6px; }
@@ -58,7 +68,7 @@
         </button>
         <input type="file" id="bgUpload" accept="image/*" style="display: none;" onchange="loadBackground(event)">
         
-        <button class="tool-btn" id="toolSelect" onclick="setTool('select')" title="Выделение">
+        <button class="tool-btn active" id="toolSelect" onclick="setTool('select')" title="Выделение">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg>
         </button>
         
@@ -73,7 +83,16 @@
         <button class="tool-btn" id="toolBrush" onclick="setTool('brush')" title="Кисть">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
         </button>
+        <!-- Скрытый выбор цвета для кисти -->
+        <input type="color" id="brushColorPicker" value="#000000" style="display: none;" onchange="state.brushColor = this.value">
+
+        <div class="divider-h"></div>
         
+        <!-- Масштаб (Лупа) -->
+        <button class="tool-btn" onclick="zoomCanvas(1.2)" title="Приблизить">➕</button>
+        <button class="tool-btn" onclick="zoomCanvas(0.8)" title="Отдалить">➖</button>
+        <button class="tool-btn" onclick="zoomCanvas(1)" title="Сбросить масштаб" style="font-size: 10px;">1:1</button>
+
         <div class="divider-h"></div>
         
         <button class="tool-btn" onclick="undo()" title="Отменить (Ctrl+Z)">
@@ -84,21 +103,25 @@
         </button>
     </div>
 
-    <!-- ХОЛСТ -->
-    <div class="canvas-area">
-        <div class="canvas-wrapper">
-            <canvas id="memeCanvas" width="600" height="600"></canvas>
-        </div>
-        
-        <div class="btn-floating">
-            <button onclick="downloadMeme()" class="btn btn-primary" style="padding: 12px 24px;">⬇️ Скачать PNG</button>
-        </div>
-        
-        <div class="sticker-panel" id="stickerPanel">
-            <div style="font-weight: 700; margin-bottom: 8px;">Стикеры</div>
-            <div id="stickerGrid" class="sticker-grid">
-                <div class="empty-stickers">Загрузка...</div>
+    <!-- ЦЕНТРАЛЬНАЯ ЧАСТЬ -->
+    <div style="flex: 1; display: flex; flex-direction: column; gap: 16px; overflow: hidden;">
+        <div class="canvas-area" id="canvasArea">
+            <div class="canvas-wrapper" id="canvasWrapper">
+                <canvas id="memeCanvas" width="600" height="600"></canvas>
             </div>
+            
+            <!-- Панель стикеров -->
+            <div class="sticker-panel" id="stickerPanel">
+                <div style="font-weight: 700; margin-bottom: 8px;">Стикеры</div>
+                <div id="stickerGrid" class="sticker-grid">
+                    <div class="empty-stickers">Загрузка...</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Кнопка скачивания ПОД холстом -->
+        <div style="text-align: center;">
+            <button onclick="downloadMeme()" class="btn btn-primary" style="padding: 12px 40px; font-size: 16px; border-radius: 12px; background: var(--color-orange); color: #4A2C00; font-weight: 700;">⬇️ Скачать PNG</button>
         </div>
     </div>
 
@@ -142,40 +165,34 @@
         currentPath: [],
         history: [],
         historyIndex: -1,
-        maxHistory: 30,
-        // Drag & drop
+        maxHistory: 100, // Увеличено
         isDragging: false,
         dragOffsetX: 0,
         dragOffsetY: 0,
-        // Кэш картинок стикеров
-        stickerImages: {}
+        stickerImages: {},
+        // Для ресайза и вращения
+        isResizing: false,
+        resizeHandle: null, 
+        startSize: 0,
+        startAngle: 0,
+        startX: 0,
+        startY: 0
     };
     
     // ==========================================
-    // ИНИЦИАЛИЗАЦИЯ
+    // ИНИЦИАЛИЗАЦИЯ (Белый фон по умолчанию)
     // ==========================================
     window.onload = async function() {
-        // Фон по умолчанию (можно убрать, если не нужен)
-        const defaultImg = new Image();
-        defaultImg.crossOrigin = "Anonymous";
-        defaultImg.src = "{{ url_for('static', filename='images/mem1.webp') }}";
-        defaultImg.onload = () => {
-            state.bgImage = defaultImg;
-            resizeCanvasToImage();
-            render();
-            saveHistory();
-        };
-        
-        // Загружаем список стикеров с сервера
+        // Никаких дефолтных картинок. Просто рисуем белый холст.
+        render();
+        saveHistory();
         await loadStickers();
         
-        // Обработчики мыши
         canvas.addEventListener('mousedown', onMouseDown);
         canvas.addEventListener('mousemove', onMouseMove);
         canvas.addEventListener('mouseup', onMouseUp);
         canvas.addEventListener('mouseleave', onMouseUp);
         
-        // Горячие клавиши
         document.addEventListener('keydown', (e) => {
             if (e.ctrlKey && e.key === 'z') { e.preventDefault(); undo(); }
             if (e.ctrlKey && e.key === 'y') { e.preventDefault(); redo(); }
@@ -188,30 +205,27 @@
         try {
             const resp = await fetch('/api/stickers');
             const urls = await resp.json();
-            
             if (!urls || urls.length === 0) {
-                grid.innerHTML = '<div class="empty-stickers">Папка static/stickers пуста.<br>Добавьте PNG-файлы и перезагрузите.</div>';
+                grid.innerHTML = '<div class="empty-stickers">Папка static/stickers пуста.</div>';
                 return;
             }
-            
             grid.innerHTML = '';
             urls.forEach(url => {
                 const div = document.createElement('div');
                 div.className = 'sticker-item';
                 const img = document.createElement('img');
                 img.src = url;
-                img.alt = 'sticker';
                 div.appendChild(img);
                 div.onclick = () => addSticker(url);
                 grid.appendChild(div);
             });
         } catch (e) {
-            grid.innerHTML = '<div class="empty-stickers">Не удалось загрузить стикеры</div>';
+            grid.innerHTML = '<div class="empty-stickers">Ошибка загрузки</div>';
         }
     }
 
     // ==========================================
-    // РАЗМЕР ХОЛСТА
+    // РАЗМЕР ХОЛСТА И ЗУМ
     // ==========================================
     function resizeCanvasToImage() {
         if (!state.bgImage) return;
@@ -227,6 +241,15 @@
         canvas.height = h;
     }
 
+    let currentScale = 1;
+    function zoomCanvas(factor) {
+        if (factor === 1) currentScale = 1;
+        else currentScale *= factor;
+        // Ограничиваем масштаб
+        currentScale = Math.max(0.2, Math.min(currentScale, 3));
+        document.getElementById('canvasWrapper').style.transform = `scale(${currentScale})`;
+    }
+
     // ==========================================
     // ОТРИСОВКА
     // ==========================================
@@ -236,16 +259,28 @@
         if (state.bgImage) {
             ctx.drawImage(state.bgImage, 0, 0, canvas.width, canvas.height);
         } else {
-            ctx.fillStyle = "#e0e0e0";
+            ctx.fillStyle = "#FFFFFF"; // Белый экран вместо серого
             ctx.fillRect(0, 0, canvas.width, canvas.height);
         }
         
         state.objects.forEach(obj => {
             if (obj.hidden) return;
+            
+            ctx.save();
+            // Применяем трансформации для вращения
+            if (obj.angle) {
+                ctx.translate(obj.x, obj.y);
+                ctx.rotate(obj.angle * Math.PI / 180);
+                ctx.translate(-obj.x, -obj.y);
+            }
+
             if (obj.type === 'text') drawText(obj);
             else if (obj.type === 'sticker') drawSticker(obj);
             else if (obj.type === 'brush') drawBrush(obj);
             
+            ctx.restore();
+
+            // Рамка выделения рисуется поверх, без вращения (для удобства маркеров)
             if (obj.id === state.selectedId) drawSelectionBox(obj);
         });
     }
@@ -266,10 +301,6 @@
         const img = state.stickerImages[obj.src];
         if (img && img.complete && img.naturalWidth > 0) {
             ctx.drawImage(img, obj.x - obj.size/2, obj.y - obj.size/2, obj.size, obj.size);
-        } else {
-            // Плейсхолдер пока грузится
-            ctx.fillStyle = '#ccc';
-            ctx.fillRect(obj.x - obj.size/2, obj.y - obj.size/2, obj.size, obj.size);
         }
     }
 
@@ -293,15 +324,15 @@
         ctx.lineWidth = 2;
         ctx.setLineDash([5, 5]);
         
+        let w = 0, h = 0;
         if (obj.type === 'text') {
             ctx.font = `bold ${obj.fontSize}px ${obj.fontFamily}`;
             const metrics = ctx.measureText(obj.text);
-            const w = metrics.width;
-            const h = obj.fontSize;
-            ctx.strokeRect(obj.x - w/2 - 5, obj.y - h/2 - 5, w + 10, h + 10);
+            w = metrics.width; h = obj.fontSize;
         } else if (obj.type === 'sticker') {
-            ctx.strokeRect(obj.x - obj.size/2, obj.y - obj.size/2, obj.size, obj.size);
+            w = obj.size; h = obj.size;
         } else if (obj.type === 'brush' && obj.points) {
+            // Для кисти просто рисуем рамку вокруг всех точек
             const xs = obj.points.map(p => p.x);
             const ys = obj.points.map(p => p.y);
             const minX = Math.min(...xs) - 10;
@@ -309,7 +340,24 @@
             const maxX = Math.max(...xs) + 10;
             const maxY = Math.max(...ys) + 10;
             ctx.strokeRect(minX, minY, maxX - minX, maxY - minY);
+            ctx.restore();
+            return;
         }
+
+        ctx.strokeRect(obj.x - w/2 - 5, obj.y - h/2 - 5, w + 10, h + 10);
+        ctx.setLineDash([]); // Убираем пунктир для маркеров
+
+        // Маркер изменения размера (правый нижний угол)
+        ctx.fillStyle = '#e462fb';
+        ctx.beginPath();
+        ctx.arc(obj.x + w/2 + 5, obj.y + h/2 + 5, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Маркер вращения (сверху по центру)
+        ctx.beginPath();
+        ctx.arc(obj.x, obj.y - h/2 - 20, 6, 0, Math.PI * 2);
+        ctx.fill();
+
         ctx.restore();
     }
 
@@ -318,63 +366,43 @@
     // ==========================================
     function addText() {
         const obj = {
-            id: state.nextId++,
-            type: 'text',
-            text: 'Ваш текст',
-            x: canvas.width / 2,
-            y: canvas.height / 2,
-            fontSize: 48,
-            fontFamily: 'Impact, sans-serif',
-            color: '#ffffff',
-            strokeColor: '#000000',
-            hidden: false
+            id: state.nextId++, type: 'text', text: 'Ваш текст',
+            x: canvas.width / 2, y: canvas.height / 2,
+            fontSize: 48, fontFamily: 'Impact, sans-serif',
+            color: '#ffffff', strokeColor: '#000000',
+            hidden: false, angle: 0
         };
         state.objects.push(obj);
         state.selectedId = obj.id;
-        state.tool = 'select';
-        updateToolButtons();
-        render();
-        renderLayers();
-        renderProperties();
-        saveHistory();
+        setTool('select');
+        render(); renderLayers(); renderProperties(); saveHistory();
     }
 
     async function addSticker(url) {
-        // Загружаем картинку, если ещё не загружена
         if (!state.stickerImages[url]) {
             const img = new Image();
             img.crossOrigin = "Anonymous";
             img.src = url;
-            await new Promise(resolve => {
-                img.onload = resolve;
-                img.onerror = resolve;
-            });
+            await new Promise(resolve => { img.onload = resolve; img.onerror = resolve; });
             state.stickerImages[url] = img;
         }
-        
         const obj = {
-            id: state.nextId++,
-            type: 'sticker',
-            src: url,
-            x: canvas.width / 2,
-            y: canvas.height / 2,
-            size: 120,
-            hidden: false
+            id: state.nextId++, type: 'sticker', src: url,
+            x: canvas.width / 2, y: canvas.height / 2,
+            size: 120, hidden: false, angle: 0
         };
         state.objects.push(obj);
         state.selectedId = obj.id;
-        render();
-        renderLayers();
-        renderProperties();
-        saveHistory();
+        render(); renderLayers(); renderProperties(); saveHistory();
         document.getElementById('stickerPanel').classList.remove('active');
     }
 
     // ==========================================
-    // МЫШЬ: КЛИК, DRAG, РИСОВАНИЕ
+    // МЫШЬ
     // ==========================================
     function getMousePos(e) {
         const rect = canvas.getBoundingClientRect();
+        // Учитываем масштаб холста (зум)
         return {
             x: (e.clientX - rect.left) * (canvas.width / rect.width),
             y: (e.clientY - rect.top) * (canvas.height / rect.height)
@@ -391,28 +419,58 @@
         }
         
         if (state.tool === 'select') {
+            // 1. Проверяем маркеры выделенного объекта
+            const selectedObj = state.objects.find(o => o.id === state.selectedId);
+            if (selectedObj) {
+                let w = 0, h = 0;
+                if (selectedObj.type === 'sticker') { w = selectedObj.size; h = selectedObj.size; }
+                else if (selectedObj.type === 'text') { 
+                    ctx.font = `bold ${selectedObj.fontSize}px ${selectedObj.fontFamily}`;
+                    const metrics = ctx.measureText(selectedObj.text);
+                    w = metrics.width; h = selectedObj.fontSize;
+                }
+
+                // Клик по маркеру ресайза
+                if (Math.hypot(pos.x - (selectedObj.x + w/2 + 5), pos.y - (selectedObj.y + h/2 + 5)) < 15) {
+                    state.isResizing = true;
+                    state.resizeHandle = 'size';
+                    state.startSize = selectedObj.size || selectedObj.fontSize;
+                    state.startX = pos.x;
+                    state.startY = pos.y;
+                    return;
+                }
+                // Клик по маркеру вращения
+                if (Math.hypot(pos.x - selectedObj.x, pos.y - (selectedObj.y - h/2 - 20)) < 15) {
+                    state.isResizing = true;
+                    state.resizeHandle = 'rotate';
+                    state.startAngle = selectedObj.angle || 0;
+                    state.startX = pos.x;
+                    state.startY = pos.y;
+                    return;
+                }
+            }
+
+            // 2. Проверяем сам объект
             const clicked = findObjectAt(pos.x, pos.y);
             
             if (clicked) {
-                // Выделяем и начинаем перетаскивание
                 state.selectedId = clicked.id;
                 state.isDragging = true;
                 state.dragOffsetX = pos.x - clicked.x;
                 state.dragOffsetY = pos.y - clicked.y;
             } else {
+                // 3. Клик в пустоту (снимаем выделение)
                 state.selectedId = null;
+                setTool('select'); // Принудительно возвращаем инструмент выделения
             }
             
-            render();
-            renderLayers();
-            renderProperties();
+            render(); renderLayers(); renderProperties();
         }
     }
 
     function onMouseMove(e) {
         const pos = getMousePos(e);
         
-        // Рисование
         if (state.isDrawing) {
             state.currentPath.push(pos);
             render();
@@ -429,16 +487,40 @@
             return;
         }
         
+        // Ресайз и Вращение
+        if (state.isResizing && state.selectedId) {
+            const obj = state.objects.find(o => o.id === state.selectedId);
+            if (!obj) return;
+
+            if (state.resizeHandle === 'size') {
+                // Вычисляем дельту движения
+                const delta = (pos.x - state.startX); 
+                let newSize = state.startSize + delta;
+                if (newSize < 20) newSize = 20; // Минимальный размер
+                
+                if (obj.type === 'sticker') obj.size = newSize;
+                else if (obj.type === 'text') obj.fontSize = newSize;
+                render();
+            } else if (state.resizeHandle === 'rotate') {
+                // Вращение (в градусах)
+                const centerX = obj.x;
+                const centerY = obj.y;
+                const angleRad = Math.atan2(pos.y - centerY, pos.x - centerX);
+                obj.angle = (angleRad * 180 / Math.PI) + 90; // +90 чтобы верх был 0
+                render();
+            }
+            return;
+        }
+
         // Перетаскивание
         if (state.isDragging && state.selectedId) {
             const obj = state.objects.find(o => o.id === state.selectedId);
-            if (obj && (obj.type === 'text' || obj.type === 'sticker')) {
+            if (obj) {
                 obj.x = pos.x - state.dragOffsetX;
                 obj.y = pos.y - state.dragOffsetY;
                 render();
             }
         } else {
-            // Меняем курсор, если над объектом
             if (state.tool === 'select') {
                 const over = findObjectAt(pos.x, pos.y);
                 canvas.classList.toggle('movable', !!over);
@@ -449,24 +531,21 @@
     function onMouseUp() {
         if (state.isDrawing && state.currentPath.length > 1) {
             const obj = {
-                id: state.nextId++,
-                type: 'brush',
+                id: state.nextId++, type: 'brush',
                 points: [...state.currentPath],
-                color: state.brushColor,
-                size: state.brushSize,
-                hidden: false
+                color: state.brushColor, size: state.brushSize,
+                hidden: false, angle: 0
             };
             state.objects.push(obj);
             state.selectedId = obj.id;
-            renderLayers();
-            renderProperties();
-            saveHistory();
+            renderLayers(); renderProperties(); saveHistory();
         }
         
-        if (state.isDragging) {
-            // Сохраняем позицию в историю
+        if (state.isDragging || state.isResizing) {
             saveHistory();
             state.isDragging = false;
+            state.isResizing = false;
+            state.resizeHandle = null;
         }
         
         state.isDrawing = false;
@@ -495,7 +574,7 @@
     }
 
     // ==========================================
-    // СВОЙСТВА
+    // СВОЙСТВА (ИНТЕРФЕЙС)
     // ==========================================
     function renderProperties() {
         const container = document.getElementById('propertiesContent');
@@ -514,21 +593,12 @@
                     <label class="prop-label">Текст</label>
                     <input type="text" class="input-text" value="${obj.text.replace(/"/g, '&quot;')}" oninput="updateProp('text', this.value)">
                 </div>
-                <div class="prop-group">
-                    <label class="prop-label">Шрифт</label>
-                    <select class="input-select" onchange="updateProp('fontFamily', this.value)">
-                        <option value="Impact, sans-serif" ${obj.fontFamily.includes('Impact') ? 'selected' : ''}>Impact</option>
-                        <option value="Arial, sans-serif" ${obj.fontFamily.includes('Arial') ? 'selected' : ''}>Arial</option>
-                        <option value="Rubik, sans-serif" ${obj.fontFamily.includes('Rubik') ? 'selected' : ''}>Rubik</option>
-                        <option value="Comic Sans MS, cursive" ${obj.fontFamily.includes('Comic') ? 'selected' : ''}>Comic Sans</option>
-                    </select>
-                </div>
                 <div class="prop-row">
                     <div style="flex: 1;">
-                        <label class="prop-label">Размер</label>
+                        <label class="prop-label">Размер (px)</label>
                         <input type="number" class="input-text" value="${obj.fontSize}" min="10" max="200" oninput="updateProp('fontSize', parseInt(this.value))">
                     </div>
-                    <div style="flex: 1;">
+                    <div style="width: 40px;">
                         <label class="prop-label">Цвет</label>
                         <div class="input-color-wrapper">
                             <input type="color" class="input-color" value="${obj.color}" oninput="updateProp('color', this.value)">
@@ -540,11 +610,18 @@
             html = `
                 <div class="prop-group">
                     <label class="prop-label">Стикер</label>
-                    <img src="${obj.src}" style="max-width: 100%; max-height: 100px; display: block; margin: 0 auto;">
+                    <img src="${obj.src}" style="max-width: 100%; max-height: 80px; display: block; margin: 0 auto;">
                 </div>
                 <div class="prop-group">
-                    <label class="prop-label">Размер: ${obj.size}px</label>
-                    <input type="range" min="30" max="400" value="${obj.size}" style="width: 100%;" oninput="updateProp('size', parseInt(this.value))">
+                    <label class="prop-label">Размер: ${Math.round(obj.size)}px</label>
+                    <div class="prop-row">
+                        <input type="number" class="input-text" style="width: 80px;" value="${Math.round(obj.size)}" min="30" max="800" oninput="updateProp('size', parseInt(this.value))">
+                        <input type="range" min="30" max="800" value="${Math.round(obj.size)}" style="flex: 1;" oninput="updateProp('size', parseInt(this.value))">
+                    </div>
+                </div>
+                <div class="prop-group">
+                    <label class="prop-label">Поворот: ${Math.round(obj.angle || 0)}°</label>
+                    <input type="range" min="0" max="360" value="${Math.round(obj.angle || 0)}" style="width: 100%;" oninput="updateProp('angle', parseInt(this.value))">
                 </div>
             `;
         } else if (obj.type === 'brush') {
@@ -577,6 +654,7 @@
         obj[key] = value;
         render();
         renderLayers();
+        if (key === 'size' || key === 'angle' || key === 'fontSize') renderProperties(); // Обновляем цифры в UI
         saveHistory();
     }
 
@@ -614,9 +692,8 @@
             
             div.onclick = () => {
                 state.selectedId = obj.id;
-                render();
-                renderLayers();
-                renderProperties();
+                setTool('select');
+                render(); renderLayers(); renderProperties();
             };
             
             list.appendChild(div);
@@ -693,6 +770,11 @@
         document.getElementById('toolSelect').classList.toggle('active', tool === 'select');
         document.getElementById('toolBrush').classList.toggle('active', tool === 'brush');
         canvas.classList.toggle('drawing', tool === 'brush');
+        
+        // Если выбрана кисть, сразу открываем выбор цвета
+        if (tool === 'brush') {
+            document.getElementById('brushColorPicker').click();
+        }
     }
 
     function toggleStickerPanel() {
@@ -722,7 +804,7 @@
 
     function downloadMeme() {
         const prevSelected = state.selectedId;
-        state.selectedId = null;
+        state.selectedId = null; // Убираем рамку выделения перед скачиванием
         render();
         
         const link = document.createElement('a');
