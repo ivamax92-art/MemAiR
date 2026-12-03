@@ -89,7 +89,9 @@ def report_meme(meme_id):
 
 @app.route("/editor")
 def editor():
-    return render_template("editor.html", user=load_current_user())
+    return render_template(
+        "editor.html", user=load_current_user(), meme_id=request.args.get("meme_id", "")
+    )
 
 @app.route("/ai")
 def ai():
@@ -223,9 +225,11 @@ def projects():
 def publish_project(project_id):
     db = SessionLocal()
     try:
-        content_service.publish_meme(db, content_service.get_meme(db, project_id), load_current_user())
+        content_service.submit_for_moderation(db, content_service.get_meme(db, project_id), load_current_user())
     except ServiceError as e:
         flash(e.message)
+    else:
+        flash("Мем отправлен на модерацию")
     return redirect(url_for("projects"))
 
 @app.route("/projects/<uuid:project_id>/delete", methods=["POST"])

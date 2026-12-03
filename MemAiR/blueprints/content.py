@@ -100,6 +100,14 @@ def save_as_template(meme_id: uuid.UUID):
     return jsonify(_out(TemplateOut, tpl)), 201
 
 
+@bp.post("/memes/<uuid:meme_id>/submit")
+@login_required
+def submit_for_moderation(meme_id: uuid.UUID):
+    db = SessionLocal()
+    meme = svc.submit_for_moderation(db, svc.get_meme(db, meme_id), g.current_user)
+    return jsonify(_out(MemeOut, meme))
+
+
 # ----------------------------------------------------------------------------- слои
 
 

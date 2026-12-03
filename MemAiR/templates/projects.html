@@ -22,11 +22,11 @@
             <div style="padding: 16px; display: flex; flex-direction: column; gap: 15px;">
                 <h3>{{ p.title }}</h3>
                 <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
-                    <a href="{{ url_for('editor') }}" style="padding: 8px 16px; border-radius: var(--radius-md); font-weight: 600; font-size: 14px; background: #F4F5F7; color: var(--text-main); text-decoration: none;">✏️ Редактировать</a>
+                    <a href="{{ url_for('editor', meme_id=p.id) }}" style="padding: 8px 16px; border-radius: var(--radius-md); font-weight: 600; font-size: 14px; background: #F4F5F7; color: var(--text-main); text-decoration: none;">✏️ Редактировать</a>
                     
-                    {% if p.status in ('draft', 'saved') %}
+                    {% if p.status in ('draft', 'saved', 'rejected') %}
                     <form method="POST" action="{{ url_for('publish_project', project_id=p.id) }}" style="margin: 0;">
-                        <button type="submit" style="padding: 8px 16px; border-radius: var(--radius-md); font-weight: 600; font-size: 14px; background: var(--color-purple); color: white; border: none; cursor: pointer;">🚀 Опубликовать</button>
+                        <button type="submit" style="padding: 8px 16px; border-radius: var(--radius-md); font-weight: 600; font-size: 14px; background: var(--color-purple); color: white; border: none; cursor: pointer;">Отправить на модерацию</button>
                     </form>
                     {% endif %}
                     <form method="POST" action="{{ url_for('delete_project', project_id=p.id) }}" style="margin: 0 0 0 auto;" onsubmit="return confirm('Удалить проект?');">

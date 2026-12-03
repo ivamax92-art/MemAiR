@@ -112,13 +112,12 @@ def count_my_memes(db: DbSession, user: User) -> int:
     return db.scalar(select(func.count()).select_from(Meme).where(Meme.author_id == user.id))
 
 
-def publish_meme(db: DbSession, meme: Meme, user: User) -> Meme:
-    """Простая публикация (как в текущем интерфейсе). Модерация — отдельный модуль."""
+def submit_for_moderation(db: DbSession, meme: Meme, user: User) -> Meme:
+    """Отправить мем на модерацию. В ленте он появится только после одобрения админом."""
     _require_edit(meme, user)
-    if meme.status == "published":
+    if meme.status == "on_moderation":
         return meme
-    meme.status = "published"
-    meme.published_at = utcnow()
+    meme.status = "on_moderation"
     db.commit()
     return meme
 
