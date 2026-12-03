@@ -1,0 +1,59 @@
+{% extends "admin_base.html" %}
+{% block admin_title %}Модерация мемов{% endblock %}
+{% block admin_heading %}Модерация мемов{% endblock %}
+
+{% block admin_content %}
+{% include "_admin_stats.html" %}
+
+<section class="admin-section">
+    <div class="admin-section-head">
+        <h2>Очередь на проверку (по жалобам)</h2>
+        <a class="admin-refresh" href="{{ url_for('admin.moderation') }}">Обновить</a>
+    </div>
+    {% include "_admin_queue.html" %}
+</section>
+
+<section class="admin-section">
+    <div class="admin-section-head">
+        <h2>Последние действия пользователей</h2>
+        <a class="admin-refresh" href="{{ url_for('admin.users') }}">Все пользователи</a>
+    </div>
+    {% include "_admin_users.html" %}
+</section>
+
+<section class="admin-section">
+    <div class="admin-section-head">
+        <h2>Журнал модерации</h2>
+    </div>
+    {% if logs %}
+    <table class="admin-table">
+        <thead>
+            <tr>
+                <th>Действие</th>
+                <th>Администратор</th>
+                <th>Объект</th>
+                <th>Причина</th>
+                <th>Дата</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for log in logs %}
+            <tr>
+                <td><span class="admin-badge status-{{ log.action }}">{{ log.action }}</span></td>
+                <td>{{ log.admin_name }}</td>
+                <td>
+                    {% if log.meme_title %}Мем «{{ log.meme_title }}»{% endif %}
+                    {% if log.target_email %}{{ log.target_email }}{% endif %}
+                    {% if not log.meme_title and not log.target_email %}—{% endif %}
+                </td>
+                <td class="admin-muted">{{ log.reason or '—' }}</td>
+                <td class="admin-muted admin-small">{{ log.created_at.strftime('%d.%m.%Y %H:%M') }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="admin-empty">Записей пока нет.</p>
+    {% endif %}
+</section>
+{% endblock %}

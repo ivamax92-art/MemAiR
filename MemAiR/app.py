@@ -69,6 +69,24 @@ def feed():
     items = [_meme_card(m, likes, dislikes) for m, likes, dislikes in rows]
     return render_template("feed.html", items=items, user=load_current_user(), current_sort=sort_type)
 
+@app.route("/memes/<uuid:meme_id>/report", methods=["POST"])
+@login_required
+def report_meme(meme_id):
+    db = SessionLocal()
+    try:
+        content_service.report_meme(
+            db,
+            content_service.get_meme(db, meme_id),
+            load_current_user(),
+            request.form.get("reason", "").strip() or None,
+        )
+    except ServiceError as e:
+        flash(e.message)
+    else:
+        flash("Жалоба отправлена на проверку")
+    return redirect(_safe_next("feed"))
+
+
 @app.route("/editor")
 def editor():
     return render_template("editor.html", user=load_current_user())

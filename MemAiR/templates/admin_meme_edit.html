@@ -1,0 +1,37 @@
+{% extends "admin_base.html" %}
+{% block admin_title %}Редактирование мема{% endblock %}
+{% block admin_heading %}Редактирование мема{% endblock %}
+
+{% block admin_content %}
+<section class="admin-section">
+    <div class="admin-section-head">
+        <h2>Текстовые данные мема</h2>
+        <a class="admin-refresh" href="{{ url_for('admin.moderation') }}">Назад к модерации</a>
+    </div>
+
+    <div class="admin-edit-preview">
+        {% if meme.image_path %}
+            <img class="admin-edit-image" src="{{ url_for('static', filename=meme.image_path) }}" alt="">
+        {% endif %}
+        <div class="admin-muted admin-small">
+            Автор: {{ meme.author.display_name if meme.author else '—' }}<br>
+            Статус: {{ meme.status }}
+        </div>
+    </div>
+
+    <form method="post" action="{{ url_for('admin.edit_meme_save', meme_id=meme.id) }}" class="admin-form">
+        <label class="admin-field">
+            <span>Название</span>
+            <input type="text" name="title" class="admin-input" value="{{ meme.title or '' }}" maxlength="255">
+        </label>
+        <label class="admin-field">
+            <span>Описание</span>
+            <textarea name="description" class="admin-textarea" rows="5">{{ meme.description or '' }}</textarea>
+        </label>
+        <div class="admin-actions">
+            <button class="admin-btn purple" type="submit">Сохранить</button>
+            <a class="admin-btn" href="{{ url_for('admin.moderation') }}">Отмена</a>
+        </div>
+    </form>
+</section>
+{% endblock %}

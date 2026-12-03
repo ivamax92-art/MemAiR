@@ -5,7 +5,7 @@ from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session as DbSession
 from sqlalchemy.orm import selectinload
 
-from models import Layer, Meme, Template, TemplateTextArea, User, Vote
+from models import Complaint, Layer, Meme, Template, TemplateTextArea, User, Vote
 from schemas import LayerIn, MemeIn, MemeUpdateIn, TemplateIn
 from security import utcnow
 from services import ServiceError
@@ -121,6 +121,23 @@ def publish_meme(db: DbSession, meme: Meme, user: User) -> Meme:
     meme.published_at = utcnow()
     db.commit()
     return meme
+
+
+def report_meme(db: DbSession, meme: Meme, user: User, reason: str | None = None) -> Complaint:
+    """Жалоба на мем: добавляет запись и отправляет опубликованный мем на повторную проверку."""
+    if meme.author_id == user.id:
+        raise ServiceError("Нельзя пожаловаться на собственный мем", 400)
+    existing = db.scalar(
+        select(Complaint).where(Complaint.meme_id == meme.id, Complaint.user_id == user.id)
+    )
+    if existing is not None:
+        raise ServiceError("Вы уже жаловались на этот мем", 409)
+    complaint = Complaint(meme_id=meme.id, user_id=user.id, reason=reason)
+    db.add(complaint)
+    if meme.status == "published":
+        meme.status = "on_moderation"
+    db.commit()
+    return complaint
 
 
 def feed_rows(db: DbSession, sort: str = "fresh", limit: int = 50, offset: int = 0):

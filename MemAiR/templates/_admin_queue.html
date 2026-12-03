@@ -1,0 +1,77 @@
+{% set status_labels = {
+    'draft': 'Черновик',
+    'saved': 'Сохранён',
+    'on_moderation': 'На проверке',
+    'published': 'Опубликован',
+    'rejected': 'Отклонён',
+} %}
+{% if queue %}
+<table class="admin-table">
+    <thead>
+        <tr>
+            <th>Мем</th>
+            <th>Автор</th>
+            <th>Оценка AI</th>
+            <th>Жалобы</th>
+            <th>Статус</th>
+            <th>Действия</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for item in queue %}
+        <tr>
+            <td>
+                <div class="admin-meme-cell">
+                    {% if item.meme.image_path %}
+                        <img class="admin-thumb" src="{{ url_for('static', filename=item.meme.image_path) }}" alt="">
+                    {% else %}
+                        <div class="admin-thumb admin-thumb-empty"></div>
+                    {% endif %}
+                    <div>
+                        <div class="admin-meme-title">{{ item.meme.title or 'Без названия' }}</div>
+                        <div class="admin-muted admin-small">{{ item.meme.created_at.strftime('%d.%m.%Y') }}</div>
+                    </div>
+                </div>
+            </td>
+            <td>{{ item.meme.author.display_name if item.meme.author else '—' }}</td>
+            <td>
+                <span class="admin-score {{ 'good' if (item.meme.ai_score or 0) >= 80 else 'warn' }}">
+                    {{ item.meme.ai_score or 0 }}/100
+                </span>
+            </td>
+            <td>
+                {% if item.complaints %}
+                    <span class="admin-complaints">{{ item.complaints }}</span>
+                {% else %}
+                    <span class="admin-muted">0</span>
+                {% endif %}
+            </td>
+            <td>
+                <span class="admin-badge status-{{ item.meme.status }}">
+                    {{ status_labels.get(item.meme.status, item.meme.status) }}
+                </span>
+            </td>
+            <td>
+                <div class="admin-actions">
+                    <form method="post" action="{{ url_for('admin.moderate_meme', meme_id=item.meme.id) }}" class="admin-inline-form">
+                        <input type="hidden" name="action" value="approve">
+                        <button class="admin-btn good" type="submit">Одобрить</button>
+                    </form>
+                    <a class="admin-btn" href="{{ url_for('admin.edit_meme', meme_id=item.meme.id) }}">Изменить</a>
+                    <form method="post" action="{{ url_for('admin.moderate_meme', meme_id=item.meme.id) }}" class="admin-inline-form">
+                        <input type="hidden" name="action" value="reject">
+                        <button class="admin-btn subtle" type="submit">Отклонить</button>
+                    </form>
+                    <form method="post" action="{{ url_for('admin.moderate_meme', meme_id=item.meme.id) }}" class="admin-inline-form" onsubmit="return confirm('Удалить этот мем?');">
+                        <input type="hidden" name="action" value="delete">
+                        <button class="admin-btn danger" type="submit">Удалить</button>
+                    </form>
+                </div>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p class="admin-empty">Очередь пуста — мемов на проверке нет.</p>
+{% endif %}

@@ -38,6 +38,9 @@
                         <b>{{ user.name }}</b>
                         <a href="{{ url_for('profile') }}">Личный профиль</a>
                         <a href="{{ url_for('projects') }}">Мои проекты</a>
+                        {% if user.is_admin %}
+                            <a href="{{ url_for('admin.dashboard') }}">Админ-панель</a>
+                        {% endif %}
                         <a href="{{ url_for('logout') }}" style="color: var(--danger-color);">Выйти</a>
                     </div>
                 </div>

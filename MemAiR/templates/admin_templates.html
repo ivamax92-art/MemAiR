@@ -1,0 +1,49 @@
+{% extends "admin_base.html" %}
+{% block admin_title %}Шаблоны{% endblock %}
+{% block admin_heading %}Шаблоны{% endblock %}
+
+{% block admin_content %}
+{% include "_admin_stats.html" %}
+
+<section class="admin-section">
+    <div class="admin-section-head">
+        <h2>Библиотека шаблонов</h2>
+        <a class="admin-refresh" href="{{ url_for('admin.templates') }}">Обновить</a>
+    </div>
+    {% if templates %}
+    <table class="admin-table">
+        <thead>
+            <tr>
+                <th>Шаблон</th>
+                <th>Владелец</th>
+                <th>Популярность</th>
+                <th>Дата</th>
+                <th>Действия</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for template in templates %}
+            <tr>
+                <td>
+                    <div class="admin-meme-cell">
+                        <img class="admin-thumb" src="{{ url_for('static', filename=template.image_path) }}" alt="">
+                        <div class="admin-meme-title">{{ template.name }}</div>
+                    </div>
+                </td>
+                <td>{{ template.owner.display_name if template.owner else 'Общий' }}</td>
+                <td><span class="admin-score good">{{ template.popularity }}</span></td>
+                <td class="admin-muted admin-small">{{ template.created_at.strftime('%d.%m.%Y') }}</td>
+                <td>
+                    <form method="post" action="{{ url_for('admin.delete_template', template_id=template.id) }}" class="admin-inline-form" onsubmit="return confirm('Удалить этот шаблон?');">
+                        <button class="admin-btn danger" type="submit">Удалить</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="admin-empty">Шаблонов пока нет.</p>
+    {% endif %}
+</section>
+{% endblock %}

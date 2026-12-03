@@ -36,6 +36,7 @@ USER_ROLES = ("user", "admin")
 MEME_STATUSES = ("draft", "saved", "on_moderation", "published", "rejected")
 LAYER_TYPES = ("image", "text", "sticker", "drawing")
 MODERATION_ACTIONS = ("approve", "reject", "edit", "delete", "block", "unblock", "auto_check")
+COMPLAINT_STATUSES = ("new", "resolved", "rejected")
 
 
 def _in(column, values):
@@ -345,3 +346,30 @@ class AISetting(Base):
     value: Mapped[dict | list] = mapped_column(JsonB, nullable=False)
     updated_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     updated_at: Mapped[datetime] = _updated_at()
+
+
+class Complaint(Base):
+    """Жалоба пользователя на мем — попадает в очередь модерации админ-панели."""
+
+    __tablename__ = "complaints"
+    __table_args__ = (
+        UniqueConstraint("meme_id", "user_id", name="uq_complaints_meme_id_user_id"),
+        CheckConstraint(_in("status", COMPLAINT_STATUSES), name="status"),
+        Index("ix_complaints_meme_id_status", "meme_id", "status"),
+    )
+
+    id: Mapped[uuid.UUID] = _pk()
+    meme_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("memes.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    reason: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="new", server_default="new"
+    )
+    created_at: Mapped[datetime] = _created_at()
+
+    meme: Mapped["Meme"] = relationship()
+    user: Mapped["User"] = relationship()

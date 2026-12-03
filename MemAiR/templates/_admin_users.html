@@ -1,0 +1,53 @@
+{% if users %}
+<table class="admin-table">
+    <thead>
+        <tr>
+            <th>Пользователь</th>
+            <th>E-mail</th>
+            <th>Роль</th>
+            <th>Статус</th>
+            <th>Действия</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for item in users %}
+        <tr>
+            <td>
+                <div class="admin-user-cell">
+                    <div class="admin-user-avatar">{{ item.user.display_name[0]|upper }}</div>
+                    <div>
+                        <div class="admin-meme-title">{{ item.user.display_name }}</div>
+                        <div class="admin-muted admin-small">{{ item.memes }} мемов</div>
+                    </div>
+                </div>
+            </td>
+            <td class="admin-muted">{{ item.user.email }}</td>
+            <td>
+                <form method="post" action="{{ url_for('admin.set_user_role', user_id=item.user.id) }}" class="admin-inline-form">
+                    <select name="role" class="admin-input admin-select" {% if item.user.id == user.id %}disabled{% endif %}>
+                        <option value="user" {{ 'selected' if item.user.role == 'user' else '' }}>Пользователь</option>
+                        <option value="admin" {{ 'selected' if item.user.role == 'admin' else '' }}>Администратор</option>
+                    </select>
+                    <button class="admin-btn" type="submit" {% if item.user.id == user.id %}disabled{% endif %}>Сохранить</button>
+                </form>
+            </td>
+            <td>
+                <span class="admin-badge {{ 'status-blocked' if item.user.is_blocked else 'status-active' }}">
+                    {{ 'Заблокирован' if item.user.is_blocked else 'Активен' }}
+                </span>
+            </td>
+            <td>
+                <form method="post" action="{{ url_for('admin.set_user_block', user_id=item.user.id) }}" class="admin-inline-form">
+                    <input type="hidden" name="action" value="{{ 'unblock' if item.user.is_blocked else 'block' }}">
+                    <button class="admin-btn {{ 'good' if item.user.is_blocked else 'warn' }}" type="submit" {% if item.user.id == user.id %}disabled{% endif %}>
+                        {{ 'Разблокировать' if item.user.is_blocked else 'Заблокировать' }}
+                    </button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p class="admin-empty">Пользователей пока нет.</p>
+{% endif %}

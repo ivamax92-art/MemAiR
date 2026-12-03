@@ -1,0 +1,73 @@
+{% extends "admin_base.html" %}
+{% block admin_title %}Настройки AI{% endblock %}
+{% block admin_heading %}Настройки AI{% endblock %}
+
+{% block admin_content %}
+{% include "_admin_stats.html" %}
+
+<section class="admin-section">
+    <div class="admin-section-head">
+        <h2>Параметры AI-генерации и анализа</h2>
+    </div>
+    <form method="post" action="{{ url_for('admin.update_ai') }}" class="admin-form">
+        <label class="admin-field">
+            <span>Стоп-слова (через запятую или с новой строки)</span>
+            <textarea name="stop_words" class="admin-textarea" rows="4" placeholder="расизм, нацизм, пропаганда">{{ stop_words|join(', ') }}</textarea>
+        </label>
+        <label class="admin-field">
+            <span>Максимум регенераций</span>
+            <input type="number" name="max_regenerations" class="admin-input" min="1" max="100" value="{{ max_regenerations }}">
+        </label>
+        <button class="admin-btn purple" type="submit">Сохранить настройки</button>
+    </form>
+</section>
+
+<section class="admin-section">
+    <div class="admin-section-head">
+        <h2>Запрещённые темы</h2>
+    </div>
+
+    <form method="post" action="{{ url_for('admin.add_topic') }}" class="admin-inline-form admin-add-topic">
+        <input type="text" name="name" class="admin-input" placeholder="Название темы" required>
+        <button class="admin-btn purple" type="submit">Добавить тему</button>
+    </form>
+
+    {% if topics %}
+    <table class="admin-table">
+        <thead>
+            <tr>
+                <th>Тема</th>
+                <th>Статус</th>
+                <th>Действия</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for topic in topics %}
+            <tr>
+                <td>{{ topic.name }}</td>
+                <td>
+                    <span class="admin-badge {{ 'status-blocked' if topic.is_forbidden else 'status-active' }}">
+                        {{ 'Запрещена' if topic.is_forbidden else 'Разрешена' }}
+                    </span>
+                </td>
+                <td>
+                    <div class="admin-actions">
+                        <form method="post" action="{{ url_for('admin.toggle_topic', topic_id=topic.id) }}" class="admin-inline-form">
+                            <button class="admin-btn warn" type="submit">
+                                {{ 'Разрешить' if topic.is_forbidden else 'Запретить' }}
+                            </button>
+                        </form>
+                        <form method="post" action="{{ url_for('admin.delete_topic', topic_id=topic.id) }}" class="admin-inline-form" onsubmit="return confirm('Удалить тему?');">
+                            <button class="admin-btn danger" type="submit">Удалить</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="admin-empty">Запрещённых тем пока нет.</p>
+    {% endif %}
+</section>
+{% endblock %}

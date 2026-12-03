@@ -1,0 +1,15 @@
+{% extends "admin_base.html" %}
+{% block admin_title %}Пользователи{% endblock %}
+{% block admin_heading %}Пользователи{% endblock %}
+
+{% block admin_content %}
+{% include "_admin_stats.html" %}
+
+<section class="admin-section">
+    <div class="admin-section-head">
+        <h2>Управление пользователями</h2>
+        <a class="admin-refresh" href="{{ url_for('admin.users') }}">Обновить</a>
+    </div>
+    {% include "_admin_users.html" %}
+</section>
+{% endblock %}

@@ -36,6 +36,9 @@
                     <button class="btn-rate">👍 <span>{{ p.likes }}</span></button>
                     <button class="btn-rate">👎 <span>{{ p.dislikes }}</span></button>
                 </div>
+                <form method="post" action="{{ url_for('report_meme', meme_id=p.id) }}">
+                    <button class="btn-rate" type="submit" title="Отправить жалобу на мем">Пожаловаться</button>
+                </form>
             </div>
         </article>
         {% endfor %}
