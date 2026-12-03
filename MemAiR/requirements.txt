@@ -3,3 +3,17 @@ Werkzeug
 Pillow
 gigachat
 requests
+
+# База данных и аутентификация
+SQLAlchemy>=2.0,<3
+psycopg[binary]>=3.1
+alembic>=1.13
+pydantic[email]>=2.5,<3
+PyJWT>=2.8
+python-dotenv>=1.0
+
+# Production (Docker)
+gunicorn>=22
+
+# Тесты
+pytest>=8

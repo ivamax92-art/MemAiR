@@ -1,10 +1,8 @@
-from functools import wraps
 from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify
-from werkzeug.security import generate_password_hash, check_password_hash
-from werkzeug.utils import secure_filename
 from PIL import Image, ImageDraw, ImageFont
 from gigachat import GigaChat
 from gigachat.models import Chat, Messages, MessagesRole
+from pydantic import ValidationError
 import re
 import os
 import base64
@@ -12,8 +10,17 @@ import time
 import io
 import requests
 
+import database
+from blueprints import register_blueprints, validation_errors
+from config import Config
+from database import SessionLocal
+from schemas import PasswordResetConfirmIn, RegisterIn, UserUpdateIn
+from services import ServiceError, content_service, user_service
+from utils.decorators import load_current_user, login_required
+
 app = Flask(__name__)
-app.secret_key = "change-me-in-production"
+app.config.from_object(Config)
+app.secret_key = Config.SECRET_KEY
 
 # --- НАСТРОЙКИ GIGACHAT ---
 GIGACHAT_CREDENTIALS = "MDFhMTdhYTEtMmNlYy03YzAyLWFlYzYtNGU0NDEyZTg4YmUzOjVkYjNlMjUzLTQ4NTktNDg5OS1iMzQ2LTQyMWZhYzBlNzE5Yg=="
@@ -29,135 +36,189 @@ os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 # Указываем Flask, где искать статические файлы (css, js, images)
 app.static_folder = os.path.join(BASE_DIR, 'static')
 
+# --- БАЗА ДАННЫХ (PostgreSQL) и JSON API: /users, /content, /files ---
+database.init_app(app)
+register_blueprints(app)
 
-USERS = {}  
-PROJECTS = [
-    {"id": 1, "title": "Кот в костюме", "author": "Максим Иванов", "author_email": "max@mail.ru", "status": "published", "score": 70, "likes": 342, "dislikes": 2, "image": "mem1.webp"},
-    {"id": 2, "title": "Команда MemAIr", "author": "Сергей Чекмасов", "author_email": "sergey@mail.ru", "status": "published", "score": 100, "likes": 128, "dislikes": 5, "image": "mem2.png"},
-    {"id": 3, "title": "Мем про Шрека", "author": "Артем Ефимов", "author_email": "artem@mail.ru", "status": "published", "score": 87, "likes": 215, "dislikes": 12, "image": "mem3.gif"},
-]
 
-def login_required(f):
-    @wraps(f)
-    def wrapper(*a, **kw):
-        if "email" not in session:
-            return redirect(url_for("login"))
-        return f(*a, **kw)
-    return wrapper
+def _meme_card(meme, likes=0, dislikes=0):
+    """Мем из БД -> словарь в формате, который ожидают шаблоны feed.html / projects.html."""
+    return {
+        "id": meme.id,
+        "title": meme.title or "Без названия",
+        "author": meme.author.display_name if meme.author else "",
+        "status": meme.status,
+        "score": meme.ai_score if meme.ai_score is not None else 0,
+        "likes": likes,
+        "dislikes": dislikes,
+        "image_url": url_for("static", filename=meme.image_path) if meme.image_path else None,
+    }
+
+
+def _safe_next(default_endpoint):
+    nxt = request.args.get("next", "")
+    if nxt.startswith("/") and not nxt.startswith("//"):
+        return nxt
+    return url_for(default_endpoint)
+
 
 @app.route("/")
 def feed():
     sort_type = request.args.get('sort', 'fresh')
-    items = [p for p in PROJECTS if p["status"] == "published"]
-    
-    if sort_type == 'popular':
-        items.sort(key=lambda x: x['likes'], reverse=True)
-    elif sort_type == 'ai':
-        items.sort(key=lambda x: x['score'], reverse=True)
-    else:
-        items.sort(key=lambda x: x['id'], reverse=True)
-        
-    user = USERS.get(session.get("email"))
-    return render_template("feed.html", items=items, user=user, current_sort=sort_type)
+    rows = content_service.feed_rows(SessionLocal(), sort=sort_type)
+    items = [_meme_card(m, likes, dislikes) for m, likes, dislikes in rows]
+    return render_template("feed.html", items=items, user=load_current_user(), current_sort=sort_type)
 
 @app.route("/editor")
 def editor():
-    user = USERS.get(session.get("email"))
-    return render_template("editor.html", user=user)
+    return render_template("editor.html", user=load_current_user())
 
 @app.route("/ai")
 def ai():
-    user = USERS.get(session.get("email"))
-    return render_template("ai.html", user=user)
+    return render_template("ai.html", user=load_current_user())
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
     errors, form = {}, {}
     if request.method == "POST":
         form = {k: request.form.get(k, "").strip() for k in ("name", "email")}
-        pw, pw2 = request.form.get("password", ""), request.form.get("password2", "")
-        
-        if len(form["name"]) < 2: errors["name"] = "Введите имя (минимум 2 символа)"
-        if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", form["email"]): errors["email"] = "Некорректный e-mail"
-        elif form["email"].lower() in USERS: errors["email"] = "Этот e-mail уже зарегистрирован"
-        if len(pw) < 6: errors["password"] = "Пароль — минимум 6 символов"
-        if pw != pw2: errors["password2"] = "Пароли не совпадают"
-        if not request.form.get("agree"): errors["agree"] = "Нужно принять условия"
-        
-        if not errors:
-            email = form["email"].lower()
-            USERS[email] = {
-                "name": form["name"], 
-                "hash": generate_password_hash(pw),
-                "avatar": None, 
-                "achievements": ["Новичок"]
+        if not request.form.get("agree"):
+            errors["agree"] = "Нужно принять условия"
+        try:
+            data = RegisterIn(
+                email=form["email"],
+                display_name=form["name"],
+                password1=request.form.get("password", ""),
+                password2=request.form.get("password2", ""),
+            )
+        except ValidationError as e:
+            messages = {
+                "display_name": ("name", "Имя — от 1 до 20 символов"),
+                "email": ("email", "Некорректный e-mail (не более 64 символов)"),
+                "password1": ("password", "Пароль — от 6 до 64 символов"),
             }
-            session["email"] = email
-            return redirect(url_for("feed"))
-            
+            for field in validation_errors(e):
+                key, msg = messages.get(field, ("password2", "Пароли не совпадают"))
+                errors.setdefault(key, msg)
+            data = None
+
+        if data is not None and not errors:
+            db = SessionLocal()
+            try:
+                user = user_service.register(db, data)
+            except ServiceError as e:
+                errors[e.field or "email"] = e.message
+            else:
+                token = user_service.login_new_user(db, user)
+                session["token"] = token.access_token
+                return redirect(url_for("projects"))
+
     return render_template("register.html", errors=errors, form=form, user=None)
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        u = USERS.get(request.form.get("email", "").lower())
-        if u and check_password_hash(u["hash"], request.form.get("password", "")):
-            session["email"] = request.form["email"].lower()
-            return redirect(url_for("feed"))
-        flash("Неверный e-mail или пароль")
+        try:
+            token = user_service.login(
+                SessionLocal(), request.form.get("email", ""), request.form.get("password", "")
+            )
+        except ServiceError as e:
+            flash(e.message)
+        else:
+            session["token"] = token.access_token
+            return redirect(_safe_next("feed"))
     return render_template("login.html", user=None)
 
 @app.route("/logout")
 def logout():
+    token = session.get("token")
+    if token:
+        user_service.logout(SessionLocal(), token)
     session.clear()
     return redirect(url_for("feed"))
+
+@app.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+    sent = False
+    if request.method == "POST":
+        email = request.form.get("email", "").strip()
+        if email:
+            user_service.request_password_reset(SessionLocal(), email)
+        sent = True
+    return render_template("forgot_password.html", sent=sent, user=None)
+
+@app.route("/reset-password", methods=["GET", "POST"])
+def reset_password():
+    token = request.values.get("token", "")
+    error = None
+    if request.method == "POST":
+        pw, pw2 = request.form.get("password", ""), request.form.get("password2", "")
+        try:
+            if pw != pw2:
+                raise ServiceError("Пароли не совпадают")
+            data = PasswordResetConfirmIn(token=token, password=pw)
+            user_service.reset_password(SessionLocal(), data.token, data.password)
+        except ValidationError:
+            error = "Пароль — от 6 до 64 символов"
+        except ServiceError as e:
+            error = e.message
+        else:
+            session.clear()
+            flash("Пароль изменён. Войдите с новым паролем.")
+            return redirect(url_for("login"))
+    return render_template("reset_password.html", token=token, error=error, user=None)
 
 @app.route("/profile", methods=["GET", "POST"])
 @login_required
 def profile():
-    email = session["email"]
-    user = USERS.get(email)
-    
+    user = load_current_user()
+    db = SessionLocal()
+
     if request.method == "POST":
-        new_name = request.form.get("name", "").strip()
-        if len(new_name) >= 2:
-            user["name"] = new_name
-            
+        try:
+            user_service.update_profile(db, user, UserUpdateIn(display_name=request.form.get("name", "")))
             file = request.files.get("avatar_file")
             if file and file.filename != '':
-                filename = secure_filename(file.filename)
-                filename = f"{email.split('@')[0]}_{filename}"
-                filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
-                file.save(filepath)
-                user["avatar"] = url_for('static', filename=f'uploads/{filename}')
-            
-            if "Стилист" not in user["achievements"]:
-                user["achievements"].append("Стилист")
-                
+                user_service.set_avatar_file(db, user, file)
+        except ValidationError:
+            flash("Имя должно быть от 1 до 20 символов")
+        except ServiceError as e:
+            flash(e.message)
+        else:
             flash("Профиль успешно обновлен!")
-            return redirect(url_for("profile"))
+        return redirect(url_for("profile"))
 
-    my_projects = [p for p in PROJECTS if p["author_email"] == email]
-    return render_template("profile.html", user=user, email=email, my_projects=my_projects)
+    # шаблон ожидает user.achievements как список названий
+    view_user = {"name": user.display_name, "avatar": user.avatar, "achievements": user.achievement_names}
+    my_projects = content_service.list_my_memes(db, user)
+    return render_template("profile.html", user=view_user, email=user.email, my_projects=my_projects)
 
 @app.route("/projects")
 @login_required
 def projects():
-    email = session["email"]
-    user = USERS.get(email)
-    my_items = [p for p in PROJECTS if p["author_email"] == email]
+    user = load_current_user()
+    my_items = [_meme_card(m) for m in content_service.list_my_memes(SessionLocal(), user)]
     return render_template("projects.html", items=my_items, user=user)
 
-@app.route("/projects/<int:project_id>/publish", methods=["POST"])
+@app.route("/projects/<uuid:project_id>/publish", methods=["POST"])
 @login_required
 def publish_project(project_id):
-    email = session["email"]
-    for p in PROJECTS:
-        if p["id"] == project_id and p["author_email"] == email:
-            p["status"] = "published"
-            break
+    db = SessionLocal()
+    try:
+        content_service.publish_meme(db, content_service.get_meme(db, project_id), load_current_user())
+    except ServiceError as e:
+        flash(e.message)
     return redirect(url_for("projects"))
 
+@app.route("/projects/<uuid:project_id>/delete", methods=["POST"])
+@login_required
+def delete_project(project_id):
+    db = SessionLocal()
+    try:
+        content_service.delete_meme(db, content_service.get_meme(db, project_id), load_current_user())
+    except ServiceError as e:
+        flash(e.message)
+    return redirect(url_for("projects"))
 
 # ==========================================
 # ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ДЛЯ AI

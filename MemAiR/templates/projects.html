@@ -13,23 +13,25 @@
         <article class="meme-card">
             <!-- Теперь используем чистый CSS-класс, без встроенных скобок Jinja -->
             <span class="status-badge {{ p.status }}">
-                {{ 'Опубликовано' if p.status == 'published' else 'Черновик' }}
+                {{ {'published': 'Опубликовано', 'saved': 'Сохранён', 'on_moderation': 'На проверке', 'rejected': 'Отклонён'}.get(p.status, 'Черновик') }}
             </span>
             
             <div class="meme-image-wrapper">
-                <img src="{{ url_for('static', filename='images/' + p.image) }}" alt="{{ p.title }}" class="meme-image">
+                {% if p.image_url %}<img src="{{ p.image_url }}" alt="{{ p.title }}" class="meme-image">{% endif %}
             </div>
             <div style="padding: 16px; display: flex; flex-direction: column; gap: 15px;">
                 <h3>{{ p.title }}</h3>
                 <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
                     <a href="{{ url_for('editor') }}" style="padding: 8px 16px; border-radius: var(--radius-md); font-weight: 600; font-size: 14px; background: #F4F5F7; color: var(--text-main); text-decoration: none;">✏️ Редактировать</a>
                     
-                    {% if p.status == 'draft' %}
+                    {% if p.status in ('draft', 'saved') %}
                     <form method="POST" action="{{ url_for('publish_project', project_id=p.id) }}" style="margin: 0;">
                         <button type="submit" style="padding: 8px 16px; border-radius: var(--radius-md); font-weight: 600; font-size: 14px; background: var(--color-purple); color: white; border: none; cursor: pointer;">🚀 Опубликовать</button>
                     </form>
                     {% endif %}
-                    <button style="padding: 8px 16px; border-radius: var(--radius-md); font-weight: 600; font-size: 14px; background: rgba(255, 71, 87, 0.1); color: var(--danger-color); margin-left: auto; border: none; cursor: pointer;">🗑</button>
+                    <form method="POST" action="{{ url_for('delete_project', project_id=p.id) }}" style="margin: 0 0 0 auto;" onsubmit="return confirm('Удалить проект?');">
+                        <button type="submit" style="padding: 8px 16px; border-radius: var(--radius-md); font-weight: 600; font-size: 14px; background: rgba(255, 71, 87, 0.1); color: var(--danger-color); border: none; cursor: pointer;">🗑</button>
+                    </form>
                 </div>
             </div>
         </article>

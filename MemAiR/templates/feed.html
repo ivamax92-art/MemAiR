@@ -22,8 +22,8 @@
             {% endif %}
             
             <!-- Заменили onclick на data-src -->
-            <div class="meme-image-wrapper" data-src="{{ url_for('static', filename='images/' + p.image) }}">
-                <img src="{{ url_for('static', filename='images/' + p.image) }}" alt="{{ p.title }}" class="meme-image">
+            <div class="meme-image-wrapper" data-src="{{ p.image_url }}">
+                <img src="{{ p.image_url }}" alt="{{ p.title }}" class="meme-image">
             </div>
             
             <div class="meme-author">

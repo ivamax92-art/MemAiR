@@ -26,6 +26,7 @@
                 <input type="checkbox" name="agree" id="agree" {% if request.form.get('agree') %}checked{% endif %}>
                 <label for="agree" style="font-size: 14px; color: var(--text-muted);">Согласен с условиями</label>
             </div>
+            {% if errors.agree %}<small style="color: var(--danger-color); display: block; margin: -15px 0 20px;">{{ errors.agree }}</small>{% endif %}
             <button type="submit" style="width: 100%; padding: 14px; border-radius: 12px; background: linear-gradient(135deg, var(--color-orange), var(--color-purple)); color: white; font-weight: 700; font-size: 16px; border: none; cursor: pointer;">Зарегистрироваться</button>
         </form>
         <p style="text-align: center; margin-top: 20px; color: var(--text-muted);">Уже есть аккаунт? <a href="{{ url_for('login') }}" style="color: var(--color-purple); font-weight: 600;">Войти</a></p>
