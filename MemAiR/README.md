@@ -18,6 +18,21 @@ docker compose up -d --build
 
 Обычные `docker compose down` и `up` данные не удаляют. Их стирает только `docker compose down -v`.
 
+### Что вписать в `.env`
+
+`SECRET_KEY` и `JWT_SECRET` — длинные случайные строки, каждый генерирует свои:
+
+```bash
+python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+Запустите команду два раза: первое значение — в `SECRET_KEY`, второе — в `JWT_SECRET`.
+`ADMIN_PASSWORD` — пароль администратора, которого создаёт `seed.py`, придумайте любой.
+
+- Значения пишутся в `.env`, а не в `.env.example`. `.env` в git не попадает.
+- Никому не отправляйте и не коммитьте свои ключи: у каждого локально свои, это нормально.
+- Если поменять `SECRET_KEY` или `JWT_SECRET`, все пользователи разлогинятся.
+
 ## Локальная разработка (Flask debug + БД в Docker)
 
 ```bash
