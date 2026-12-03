@@ -1,0 +1,9 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+MemAiR/static/uploads/
+*.db
+.DS_Store
