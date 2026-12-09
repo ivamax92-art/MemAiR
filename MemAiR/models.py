@@ -146,6 +146,7 @@ class Template(Base):
     )  # NULL — системный шаблон
     name: Mapped[str] = mapped_column(String(50), nullable=False)
     image_path: Mapped[str] = mapped_column(String(255), nullable=False)
+    source_url: Mapped[str | None] = mapped_column(String(255), index=True)
     popularity: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = _updated_at()

@@ -5,6 +5,7 @@
 ``url_for('static', filename=path)``. id владельца в пути позволяет
 проверять права на удаление без отдельной таблицы файлов.
 """
+import hashlib
 import io
 import os
 import uuid
@@ -96,6 +97,44 @@ def save_upload(file_storage, kind: str, owner_id: uuid.UUID) -> str:
     """Сохраняет werkzeug FileStorage (из request.files)."""
     data = file_storage.read(Config.MAX_UPLOAD_BYTES + 1)
     return save_bytes(data, kind, owner_id)
+
+
+def save_system_image(data: bytes) -> str:
+    """Сохраняет системную картинку-шаблон (без владельца).
+
+    Дедуп по SHA-256: одинаковые байты дают один и тот же файл.
+    Возвращает путь относительно static/.
+    """
+    ext = detect_extension(data[:8])
+    if ext is None:
+        # GIF/WebP и прочее — конвертируем первый кадр в PNG для шаблона
+        if len(data) > Config.MAX_UPLOAD_BYTES:
+            raise ServiceError("Файл больше 20 МБ", 413, "file")
+        if not data:
+            raise ServiceError("Файл пустой", 400, "file")
+        try:
+            image = Image.open(io.BytesIO(data))
+            image.load()
+            image = image.convert("RGBA")
+            buf = io.BytesIO()
+            image.save(buf, format="PNG")
+            data = buf.getvalue()
+        except Exception:
+            raise ServiceError("Допустимы только изображения PNG и JPEG", 415, "file")
+        ext = ".png"
+    else:
+        ext = validate_upload(data)
+
+    digest = hashlib.sha256(data).hexdigest()
+    rel_dir = f"{Config.UPLOAD_SUBDIR}/templates/_system"
+    abs_dir = os.path.join(Config.STATIC_FOLDER, *rel_dir.split("/"))
+    os.makedirs(abs_dir, exist_ok=True)
+    filename = f"{digest}{ext}"
+    full = os.path.join(abs_dir, filename)
+    if not os.path.isfile(full):
+        with open(full, "wb") as fh:
+            fh.write(data)
+    return f"{rel_dir}/{filename}"
 
 
 def resolve_upload_path(rel_path: str) -> str:

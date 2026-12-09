@@ -76,7 +76,9 @@
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
         </button>
         <input type="file" id="bgUpload" accept="image/*" style="display: none;" onchange="loadBackground(event)">
-        
+
+        <button class="tool-btn" onclick="toggleTemplatePanel()" title="Шаблоны" style="font-size: 20px;">🗂</button>
+
         <button class="tool-btn active" id="toolSelect" onclick="setTool('select')" title="Выделение">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg>
         </button>
@@ -138,6 +140,29 @@
                 {% endif %}
                 <div class="sticker-section-title">Базовые</div>
                 <div id="stickerGrid" class="sticker-grid">
+                    <div class="empty-stickers">Загрузка...</div>
+                </div>
+            </div>
+
+            <!-- Панель шаблонов -->
+            <div class="sticker-panel" id="templatePanel" style="left: 160px; width: 460px;">
+                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap;">
+                    <div style="font-weight: 700; white-space: nowrap;">Шаблоны</div>
+                    {% if user %}
+                    <button type="button" id="templateUploadBtn" class="sticker-upload-btn">＋ Загрузить</button>
+                    <button type="button" id="templateFromCanvasBtn" class="sticker-upload-btn">С холста</button>
+                    <input type="file" id="templateFileInput" accept="image/png,image/jpeg" style="display: none;">
+                    {% endif %}
+                    <input type="text" id="templateSearch" class="input-text" placeholder="Поиск..." style="flex: 1; min-width: 120px; padding: 6px 10px;">
+                </div>
+                {% if user %}
+                <div class="sticker-section-title">Мои шаблоны</div>
+                <div id="myTemplateGrid" class="sticker-grid">
+                    <div class="empty-stickers" style="padding: 8px 0;">Пока нет своих шаблонов</div>
+                </div>
+                {% endif %}
+                <div class="sticker-section-title">Общие</div>
+                <div id="templateGrid" class="sticker-grid">
                     <div class="empty-stickers">Загрузка...</div>
                 </div>
             </div>
@@ -220,6 +245,7 @@
     // ==========================================
     const INITIAL_MEME_ID = {{ (meme_id or '')|tojson }};
     const IS_AUTHENTICATED = {{ 'true' if user else 'false' }};
+    const CURRENT_USER_ID = {{ (user.id|string if user else '')|tojson }};
 
     window.onload = async function() {
         if (INITIAL_MEME_ID) {
@@ -246,6 +272,32 @@
                 if (file) await uploadStickerFile(file);
                 e.target.value = '';
             });
+        }
+
+        const templateSearch = document.getElementById('templateSearch');
+        if (templateSearch) {
+            let templateSearchTimer = null;
+            templateSearch.addEventListener('input', () => {
+                clearTimeout(templateSearchTimer);
+                templateSearchTimer = setTimeout(
+                    () => loadTemplates(templateSearch.value.trim()), 300
+                );
+            });
+        }
+
+        const templateUploadBtn = document.getElementById('templateUploadBtn');
+        const templateFileInput = document.getElementById('templateFileInput');
+        if (templateUploadBtn && templateFileInput) {
+            templateUploadBtn.addEventListener('click', () => templateFileInput.click());
+            templateFileInput.addEventListener('change', async (e) => {
+                const file = e.target.files && e.target.files[0];
+                if (file) await uploadTemplateFile(file);
+                e.target.value = '';
+            });
+        }
+        const templateFromCanvasBtn = document.getElementById('templateFromCanvasBtn');
+        if (templateFromCanvasBtn) {
+            templateFromCanvasBtn.addEventListener('click', () => saveCanvasAsTemplate());
         }
 
         canvas.addEventListener('mousedown', onMouseDown);
@@ -336,6 +388,167 @@
             await loadStickers();
         } catch (e) {
             alert('Ошибка удаления стикера');
+        }
+    }
+
+    // ==========================================
+    // ШАБЛОНЫ
+    // ==========================================
+    function toggleTemplatePanel() {
+        const panel = document.getElementById('templatePanel');
+        const active = panel.classList.toggle('active');
+        if (active) loadTemplates();
+    }
+
+    function makeTemplateItem(t) {
+        const div = document.createElement('div');
+        div.className = 'sticker-item';
+        const img = document.createElement('img');
+        img.src = '/static/' + t.image_path;
+        img.alt = t.name;
+        img.title = t.name;
+        div.appendChild(img);
+        div.onclick = () => applyTemplate(t);
+        if (t.owner_id && t.owner_id === CURRENT_USER_ID) {
+            const del = document.createElement('button');
+            del.type = 'button';
+            del.className = 'sticker-del';
+            del.textContent = '×';
+            del.title = 'Удалить шаблон';
+            del.onclick = (e) => { e.stopPropagation(); deleteTemplate(t.id); };
+            div.appendChild(del);
+        }
+        return div;
+    }
+
+    async function loadTemplates(q) {
+        const grid = document.getElementById('templateGrid');
+        const myGrid = document.getElementById('myTemplateGrid');
+        grid.innerHTML = '<div class="empty-stickers">Загрузка...</div>';
+        try {
+            const url = '/content/templates' + (q ? '?q=' + encodeURIComponent(q) : '');
+            const resp = await fetch(url);
+            let items = await resp.json();
+            if (!Array.isArray(items)) items = [];
+            const mine = items.filter(t => t.owner_id && t.owner_id === CURRENT_USER_ID);
+            const common = items.filter(t => !(t.owner_id && t.owner_id === CURRENT_USER_ID));
+
+            if (common.length === 0) {
+                grid.innerHTML = '<div class="empty-stickers">Шаблонов нет</div>';
+            } else {
+                grid.innerHTML = '';
+                common.forEach(t => grid.appendChild(makeTemplateItem(t)));
+            }
+
+            if (myGrid) {
+                if (mine.length === 0) {
+                    myGrid.innerHTML = '<div class="empty-stickers" style="padding: 8px 0;">Пока нет своих шаблонов</div>';
+                } else {
+                    myGrid.innerHTML = '';
+                    mine.forEach(t => myGrid.appendChild(makeTemplateItem(t)));
+                }
+            }
+        } catch (e) {
+            grid.innerHTML = '<div class="empty-stickers">Ошибка загрузки</div>';
+        }
+    }
+
+    async function createTemplate(name, imagePath) {
+        try {
+            const resp = await fetch('/content/templates', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({name: name, image_path: imagePath})
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) {
+                alert(data.error || 'Не удалось создать шаблон');
+                return;
+            }
+            await loadTemplates();
+            return data;
+        } catch (e) {
+            alert('Ошибка создания шаблона');
+        }
+    }
+
+    async function uploadTemplateFile(file) {
+        const form = new FormData();
+        form.append('file', file);
+        form.append('kind', 'template');
+        try {
+            const up = await fetch('/files', { method: 'POST', body: form });
+            const upData = await up.json().catch(() => ({}));
+            if (!up.ok) {
+                alert(upData.error || 'Не удалось загрузить картинку');
+                return;
+            }
+            const name = (file.name.replace(/\.[^.]+$/, '') || 'Мой шаблон').slice(0, 50);
+            await createTemplate(name, upData.path);
+        } catch (e) {
+            alert('Ошибка загрузки шаблона');
+        }
+    }
+
+    async function saveCanvasAsTemplate() {
+        const titleInput = document.getElementById('projectTitle');
+        const defaultName = ((titleInput && titleInput.value) || '').trim() || 'Мой шаблон';
+        const name = (prompt('Название шаблона:', defaultName) || '').trim();
+        if (!name) return;
+
+        const prevSelected = state.selectedId;
+        state.selectedId = null;
+        render();
+        try {
+            const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+            if (!blob) throw new Error('canvas');
+            const form = new FormData();
+            form.append('file', blob, 'template.png');
+            form.append('kind', 'template');
+            const up = await fetch('/files', { method: 'POST', body: form });
+            const upData = await up.json().catch(() => ({}));
+            if (!up.ok) {
+                alert(upData.error || 'Не удалось сохранить картинку');
+                return;
+            }
+            await createTemplate(name.slice(0, 50), upData.path);
+        } catch (e) {
+            alert('Не удалось сохранить шаблон');
+        } finally {
+            state.selectedId = prevSelected;
+            render();
+        }
+    }
+
+    async function deleteTemplate(id) {
+        if (!confirm('Удалить свой шаблон?')) return;
+        try {
+            const resp = await fetch('/content/templates/' + encodeURIComponent(id), { method: 'DELETE' });
+            if (!resp.ok && resp.status !== 204) {
+                const data = await resp.json().catch(() => ({}));
+                alert(data.error || 'Не удалось удалить шаблон');
+                return;
+            }
+            await loadTemplates();
+        } catch (e) {
+            alert('Ошибка удаления шаблона');
+        }
+    }
+
+    async function applyTemplate(t) {
+        try {
+            const url = '/static/' + t.image_path;
+            state.bgImage = await loadImage(url);
+            state.bgUrl = url;
+            state.bgFile = null;
+            resizeCanvasToImage();
+            render();
+            saveHistory();
+            document.getElementById('templatePanel').classList.remove('active');
+            const titleInput = document.getElementById('projectTitle');
+            if (titleInput && !titleInput.value.trim()) titleInput.value = t.name;
+        } catch (e) {
+            alert('Не удалось загрузить шаблон');
         }
     }
 

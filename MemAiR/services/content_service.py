@@ -240,8 +240,8 @@ def get_template(db: DbSession, template_id: uuid.UUID) -> Template:
 def create_template(db: DbSession, user: User, data: TemplateIn) -> Template:
     _check_own_file(data.image_path, user, "image_path")
     tpl = Template(
-        # шаблоны, созданные админом, считаются системными
-        owner_id=None if user.is_admin else user.id,
+        # созданный пользователем шаблон личный (виден в «Мои шаблоны»)
+        owner_id=user.id,
         name=data.name,
         image_path=data.image_path,
         text_areas=[TemplateTextArea(**ta.model_dump()) for ta in data.text_areas],

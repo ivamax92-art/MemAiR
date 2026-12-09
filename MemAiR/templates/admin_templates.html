@@ -7,6 +7,20 @@
 
 <section class="admin-section">
     <div class="admin-section-head">
+        <h2>Импорт шаблонов</h2>
+    </div>
+    <form method="post" action="{{ url_for('admin.import_templates') }}" class="admin-inline-form">
+        <input type="number" name="limit" min="1" placeholder="Сколько (пусто = все)" class="admin-input" style="max-width: 220px;">
+        <button class="admin-btn" type="submit">Импортировать из memegen.link</button>
+    </form>
+    <p class="admin-muted admin-small" style="margin-top: 10px;">
+        Источник: https://api.memegen.link/templates/ — картинки сохраняются как общие шаблоны.
+        Для полного импорта удобнее CLI: <code>python import_templates.py</code>.
+    </p>
+</section>
+
+<section class="admin-section">
+    <div class="admin-section-head">
         <h2>Библиотека шаблонов</h2>
         <a class="admin-refresh" href="{{ url_for('admin.templates') }}">Обновить</a>
     </div>

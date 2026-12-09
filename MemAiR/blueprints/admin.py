@@ -3,7 +3,7 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 from database import SessionLocal
 from models import Meme, Template, Topic, User
-from services import ServiceError, admin_service
+from services import ServiceError, admin_service, template_import_service
 from utils.decorators import admin_required, load_current_user
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -55,6 +55,26 @@ def templates():
         active="templates",
         **admin_service.templates_page(SessionLocal()),
     )
+
+
+@bp.post("/templates/import")
+@admin_required
+def import_templates():
+    db = SessionLocal()
+    limit_raw = (request.form.get("limit") or "").strip()
+    limit = int(limit_raw) if limit_raw.isdigit() else None
+    try:
+        summary = template_import_service.import_memegen(db, limit=limit)
+    except ServiceError as err:
+        flash(err.message)
+    except Exception as err:  # сеть/парсинг — показываем причину админу
+        flash(f"Ошибка импорта: {err}")
+    else:
+        flash(
+            f"Импорт завершён: добавлено {summary['added']}, "
+            f"пропущено {summary['skipped']}, ошибок {summary['errors']}"
+        )
+    return _back("admin.templates")
 
 
 @bp.get("/ai")
