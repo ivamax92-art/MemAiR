@@ -12,7 +12,7 @@ from services import user_service
 
 
 def _is_api_request() -> bool:
-    return request.path.startswith(("/users", "/content", "/files", "/api")) or request.is_json
+    return request.path.startswith(("/users", "/content", "/files", "/social", "/api")) or request.is_json
 
 
 def current_token() -> str | None:

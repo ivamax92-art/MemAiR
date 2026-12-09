@@ -15,7 +15,7 @@ from blueprints import register_blueprints, validation_errors
 from config import Config
 from database import SessionLocal
 from schemas import PasswordResetConfirmIn, RegisterIn, UserUpdateIn
-from services import ServiceError, content_service, user_service
+from services import ServiceError, achievement_service, content_service, social_service, user_service
 from utils.decorators import load_current_user, login_required
 
 app = Flask(__name__)
@@ -41,7 +41,7 @@ database.init_app(app)
 register_blueprints(app)
 
 
-def _meme_card(meme, likes=0, dislikes=0):
+def _meme_card(meme, likes=0, dislikes=0, my_vote=0):
     """Мем из БД -> словарь в формате, который ожидают шаблоны feed.html / projects.html."""
     return {
         "id": meme.id,
@@ -51,6 +51,7 @@ def _meme_card(meme, likes=0, dislikes=0):
         "score": meme.ai_score if meme.ai_score is not None else 0,
         "likes": likes,
         "dislikes": dislikes,
+        "my_vote": my_vote,
         "image_url": url_for("static", filename=meme.image_path) if meme.image_path else None,
     }
 
@@ -65,9 +66,15 @@ def _safe_next(default_endpoint):
 @app.route("/")
 def feed():
     sort_type = request.args.get('sort', 'fresh')
-    rows = content_service.feed_rows(SessionLocal(), sort=sort_type)
-    items = [_meme_card(m, likes, dislikes) for m, likes, dislikes in rows]
-    return render_template("feed.html", items=items, user=load_current_user(), current_sort=sort_type)
+    user = load_current_user()
+    db = SessionLocal()
+    try:
+        rows = content_service.feed_rows(db, sort=sort_type)
+        votes = social_service.my_votes(db, user, [m.id for m, _, _ in rows])
+        items = [_meme_card(m, likes, dislikes, votes.get(m.id, 0)) for m, likes, dislikes in rows]
+    finally:
+        db.close()
+    return render_template("feed.html", items=items, user=user, current_sort=sort_type)
 
 @app.route("/memes/<uuid:meme_id>/report", methods=["POST"])
 @login_required
@@ -208,10 +215,14 @@ def profile():
             flash("Профиль успешно обновлен!")
         return redirect(url_for("profile"))
 
-    # шаблон ожидает user.achievements как список названий
-    view_user = {"name": user.display_name, "avatar": user.avatar, "achievements": user.achievement_names}
+    achievement_service.award_if_needed(db, user)
+    badges, meme_count = achievement_service.profile_badges(db, user)
+    view_user = {"name": user.display_name, "avatar": user.avatar}
     my_projects = content_service.list_my_memes(db, user)
-    return render_template("profile.html", user=view_user, email=user.email, my_projects=my_projects)
+    return render_template(
+        "profile.html", user=view_user, email=user.email,
+        my_projects=my_projects, badges=badges, meme_count=meme_count,
+    )
 
 @app.route("/projects")
 @login_required

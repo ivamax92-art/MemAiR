@@ -169,4 +169,60 @@ document.addEventListener('DOMContentLoaded', () => {
             if (e.key === 'Enter') sendMessage();
         });
     }
+
+    // ==========================================
+    // 3. ЛАЙКИ / ДИЗЛАЙКИ В ЛЕНТЕ
+    // ==========================================
+    const voteButtons = document.querySelectorAll('.vote-btn');
+    if (voteButtons.length) {
+        const setButtonState = (btn, active) => {
+            const isLike = btn.dataset.value === '1';
+            btn.classList.toggle('active', active);
+            btn.classList.toggle('like', active && isLike);
+            btn.classList.toggle('dislike', active && !isLike);
+        };
+
+        const updateCard = (card, data) => {
+            const likeBtn = card.querySelector('.vote-btn[data-value="1"]');
+            const dislikeBtn = card.querySelector('.vote-btn[data-value="-1"]');
+            if (likeBtn) {
+                likeBtn.querySelector('.likes').textContent = data.likes;
+                setButtonState(likeBtn, data.my_vote === 1);
+            }
+            if (dislikeBtn) {
+                dislikeBtn.querySelector('.dislikes').textContent = data.dislikes;
+                setButtonState(dislikeBtn, data.my_vote === -1);
+            }
+        };
+
+        voteButtons.forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const memeId = btn.dataset.meme;
+                const value = parseInt(btn.dataset.value, 10);
+                const isActive = btn.classList.contains('active');
+                const method = isActive ? 'DELETE' : 'POST';
+
+                try {
+                    const resp = await fetch(`/social/memes/${memeId}/vote`, {
+                        method: method,
+                        headers: {'Content-Type': 'application/json'},
+                        body: method === 'POST' ? JSON.stringify({value: value}) : undefined
+                    });
+
+                    if (resp.status === 401) {
+                        const next = encodeURIComponent(window.location.pathname + window.location.search);
+                        window.location.href = `/login?next=${next}`;
+                        return;
+                    }
+                    if (!resp.ok) return;
+
+                    const data = await resp.json();
+                    const card = btn.closest('.meme-card');
+                    if (card) updateCard(card, data);
+                } catch (e) {
+                    // сеть недоступна — оставляем как было
+                }
+            });
+        });
+    }
 });

@@ -33,8 +33,14 @@
             
             <div class="interaction-bar">
                 <div style="display: flex; gap: 8px;">
-                    <button class="btn-rate">👍 <span>{{ p.likes }}</span></button>
-                    <button class="btn-rate">👎 <span>{{ p.dislikes }}</span></button>
+                    <button type="button" class="btn-rate vote-btn {{ 'active like' if p.my_vote == 1 else '' }}"
+                            data-meme="{{ p.id }}" data-value="1" title="Нравится">
+                        👍 <span class="vote-count likes">{{ p.likes }}</span>
+                    </button>
+                    <button type="button" class="btn-rate vote-btn {{ 'active dislike' if p.my_vote == -1 else '' }}"
+                            data-meme="{{ p.id }}" data-value="-1" title="Не нравится">
+                        👎 <span class="vote-count dislikes">{{ p.dislikes }}</span>
+                    </button>
                 </div>
                 <form method="post" action="{{ url_for('report_meme', meme_id=p.id) }}">
                     <button class="btn-rate" type="submit" title="Отправить жалобу на мем">Пожаловаться</button>

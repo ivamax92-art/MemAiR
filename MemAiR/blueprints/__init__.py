@@ -9,11 +9,13 @@ def register_blueprints(app):
     from blueprints.admin import bp as admin_bp
     from blueprints.content import bp as content_bp
     from blueprints.files import bp as files_bp
+    from blueprints.social import bp as social_bp
     from blueprints.users import bp as users_bp
 
     app.register_blueprint(users_bp)
     app.register_blueprint(content_bp)
     app.register_blueprint(files_bp)
+    app.register_blueprint(social_bp)
     app.register_blueprint(admin_bp)
 
     @app.errorhandler(ServiceError)

@@ -199,6 +199,10 @@ class LayerOut(_Out):
     visible: bool
 
 
+class VoteIn(_In):
+    value: Literal[-1, 1]
+
+
 class FileOut(BaseModel):
     path: str
     url: str

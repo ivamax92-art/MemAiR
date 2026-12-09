@@ -96,6 +96,9 @@ button { cursor: pointer; border: none; background: none; font-family: inherit; 
 .interaction-bar { padding: 8px 16px 16px; display: flex; align-items: center; justify-content: space-between; margin-top: auto; }
 .btn-rate { display: flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: var(--radius-md); font-size: 15px; font-weight: 600; color: var(--text-muted); background: #F4F5F7; cursor: pointer; text-decoration: none; border: none; }
 .btn-rate:hover { background: #E1E4E8; }
+.btn-rate.active { background: #FCE6FF; color: var(--color-purple); }
+.btn-rate.active.like { background: rgba(0, 184, 148, 0.12); color: var(--success-color); }
+.btn-rate.active.dislike { background: rgba(255, 71, 87, 0.12); color: var(--danger-color); }
 .filter-link { text-decoration: none; }
 .filter-link.active { background: var(--card-bg); color: var(--color-purple); box-shadow: var(--shadow-sm); }
 

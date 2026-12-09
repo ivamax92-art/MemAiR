@@ -8,7 +8,7 @@ from sqlalchemy.orm import selectinload
 from models import Complaint, Layer, Meme, Template, TemplateTextArea, User, Vote
 from schemas import LayerIn, MemeIn, MemeUpdateIn, TemplateIn
 from security import utcnow
-from services import ServiceError
+from services import ServiceError, achievement_service
 from utils import images
 
 # ----------------------------------------------------------------------------- права
@@ -89,6 +89,8 @@ def update_meme(db: DbSession, meme: Meme, user: User, data: MemeUpdateIn) -> Me
     db.commit()
     if old_image and old_image != meme.image_path:
         _delete_if_unreferenced(db, old_image)
+    if meme.status in achievement_service.SAVED_STATUSES:
+        achievement_service.award_if_needed(db, user)
     return meme
 
 
@@ -119,6 +121,7 @@ def submit_for_moderation(db: DbSession, meme: Meme, user: User) -> Meme:
         return meme
     meme.status = "on_moderation"
     db.commit()
+    achievement_service.award_if_needed(db, user)
     return meme
 
 
