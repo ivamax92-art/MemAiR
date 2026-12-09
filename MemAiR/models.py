@@ -373,3 +373,22 @@ class Complaint(Base):
 
     meme: Mapped["Meme"] = relationship()
     user: Mapped["User"] = relationship()
+
+
+class UserSticker(Base):
+    """Личный стикер пользователя: файл в uploads/stickers/<user_hex>/."""
+
+    __tablename__ = "user_stickers"
+    __table_args__ = (Index("ix_user_stickers_user_id", "user_id"),)
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    path: Mapped[str] = mapped_column(String(255), nullable=False)
+    is_deleted: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    created_at: Mapped[datetime] = _created_at()
+
+    user: Mapped[User] = relationship()

@@ -15,7 +15,14 @@ from blueprints import register_blueprints, validation_errors
 from config import Config
 from database import SessionLocal
 from schemas import PasswordResetConfirmIn, RegisterIn, UserUpdateIn
-from services import ServiceError, achievement_service, content_service, social_service, user_service
+from services import (
+    ServiceError,
+    achievement_service,
+    content_service,
+    social_service,
+    sticker_service,
+    user_service,
+)
 from utils.decorators import load_current_user, login_required
 
 app = Flask(__name__)
@@ -422,20 +429,51 @@ def ai_chat():
 # МАРШРУТ РЕДАКТОРА
 # ==========================================
 
-@app.route("/api/stickers")
+@app.route("/api/stickers", methods=["GET"])
 def api_stickers():
-    """Возвращает список файлов из static/stickers/"""
+    """Базовые стикеры (видны всем) и личные стикеры текущего пользователя."""
     stickers_dir = os.path.join(app.static_folder, "stickers")
-    if not os.path.exists(stickers_dir):
-        return jsonify([])
-    
-    files = [
-        f for f in os.listdir(stickers_dir)
-        if f.lower().endswith(('.png', '.jpg', '.jpeg', '.gif', '.webp'))
-    ]
-    files.sort()
-    urls = [url_for('static', filename=f'stickers/{f}') for f in files]
-    return jsonify(urls)
+    global_urls = []
+    if os.path.exists(stickers_dir):
+        files = [
+            f for f in os.listdir(stickers_dir)
+            if f.lower().endswith(('.png', '.jpg', '.jpeg', '.gif', '.webp'))
+        ]
+        files.sort()
+        global_urls = [url_for('static', filename=f'stickers/{f}') for f in files]
+
+    db = SessionLocal()
+    try:
+        mine = sticker_service.list_mine(db, load_current_user())
+    finally:
+        db.close()
+    return jsonify({"global": global_urls, "mine": mine})
+
+
+@app.route("/api/stickers", methods=["POST"])
+@login_required
+def upload_sticker():
+    """Загрузить личный стикер: картинка уменьшается и сжимается автоматически."""
+    file = request.files.get("file")
+    if file is None:
+        raise ServiceError("Не передан файл (поле file)", 400, "file")
+    db = SessionLocal()
+    try:
+        sticker = sticker_service.create_sticker(db, load_current_user(), file)
+    finally:
+        db.close()
+    return jsonify(sticker), 201
+
+
+@app.route("/api/stickers/<uuid:sticker_id>", methods=["DELETE"])
+@login_required
+def delete_sticker(sticker_id):
+    db = SessionLocal()
+    try:
+        sticker_service.delete_sticker(db, load_current_user(), sticker_id)
+    finally:
+        db.close()
+    return "", 204
 
 if __name__ == "__main__":
     app.run(debug=True, port=5001)

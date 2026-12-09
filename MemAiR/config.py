@@ -34,6 +34,10 @@ class Config:
     MAX_UPLOAD_BYTES = 20 * 1024 * 1024  # 20 МБ (ограничение из спецификации)
     MAX_CONTENT_LENGTH = MAX_UPLOAD_BYTES + 1024 * 1024  # запас на поля формы
 
+    # Стикеры: при загрузке картинка автоматически уменьшается до этих пределов
+    STICKER_MAX_DIMENSION = 512  # длинная сторона, px
+    STICKER_MAX_BYTES = 2 * 1024 * 1024  # целевой размер файла, 2 МБ
+
     # Почта для сброса пароля. Если MAIL_SERVER не задан — ссылка пишется в лог.
     MAIL_SERVER = os.environ.get("MAIL_SERVER", "")
     MAIL_PORT = _int("MAIL_PORT", 587)

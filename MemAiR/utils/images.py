@@ -5,13 +5,16 @@
 ``url_for('static', filename=path)``. id владельца в пути позволяет
 проверять права на удаление без отдельной таблицы файлов.
 """
+import io
 import os
 import uuid
+
+from PIL import Image, ImageOps
 
 from config import Config
 from services import ServiceError
 
-ALLOWED_KINDS = ("avatar", "template", "meme", "export")
+ALLOWED_KINDS = ("avatar", "template", "meme", "export", "sticker")
 _SIGNATURES = {
     b"\x89PNG\r\n\x1a\n": ".png",
     b"\xff\xd8\xff": ".jpg",
@@ -37,11 +40,49 @@ def validate_upload(data: bytes) -> str:
     return ext
 
 
+def process_sticker(data: bytes, ext: str) -> bytes:
+    """Уменьшает и сжимает картинку стикера: длинная сторона <= STICKER_MAX_DIMENSION,
+    итоговый файл <= STICKER_MAX_BYTES. Прозрачность PNG сохраняется."""
+    try:
+        image = Image.open(io.BytesIO(data))
+        image.load()
+    except Exception:
+        raise ServiceError("Не удалось прочитать изображение", 400, "file")
+
+    image = ImageOps.exif_transpose(image)
+    image.thumbnail((Config.STICKER_MAX_DIMENSION, Config.STICKER_MAX_DIMENSION), Image.LANCZOS)
+
+    fmt = "PNG" if ext == ".png" else "JPEG"
+    image = image.convert("RGBA" if fmt == "PNG" else "RGB")
+
+    def encode(img, quality=85):
+        buf = io.BytesIO()
+        if fmt == "PNG":
+            img.save(buf, format="PNG", optimize=True)
+        else:
+            img.save(buf, format="JPEG", quality=quality, optimize=True)
+        return buf.getvalue()
+
+    quality = 85
+    result = encode(image, quality)
+    # Если всё ещё больше целевого размера — уменьшаем качество (JPEG) или размер (PNG)
+    while len(result) > Config.STICKER_MAX_BYTES and min(image.size) > 64:
+        if fmt == "JPEG" and quality > 45:
+            quality -= 10
+        else:
+            w, h = image.size
+            image = image.resize((max(1, int(w * 0.8)), max(1, int(h * 0.8))), Image.LANCZOS)
+        result = encode(image, quality)
+    return result
+
+
 def save_bytes(data: bytes, kind: str, owner_id: uuid.UUID) -> str:
     """Сохраняет файл и возвращает путь относительно static/."""
     if kind not in ALLOWED_KINDS:
         raise ServiceError(f"Неизвестный тип файла: {kind}", 400, "kind")
     ext = validate_upload(data)
+    if kind == "sticker":
+        data = process_sticker(data, ext)
     rel_dir = f"{Config.UPLOAD_SUBDIR}/{kind}s/{owner_id.hex}"
     abs_dir = os.path.join(Config.STATIC_FOLDER, *rel_dir.split("/"))
     os.makedirs(abs_dir, exist_ok=True)
