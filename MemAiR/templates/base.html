@@ -52,6 +52,12 @@
 
     {% block content %}{% endblock %}
 
+    <!-- ЛАЙТБОКС (Полноэкранный просмотр картинок) -->
+    <div id="memeLightbox" class="lightbox">
+        <span class="close-btn">&times;</span>
+        <img class="lightbox-content" id="lightboxImg" src="" alt="Просмотр">
+    </div>
+
     <!-- ЕДИНЫЙ JS -->
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
 </body>

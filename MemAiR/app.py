@@ -8,13 +8,15 @@ import os
 import base64
 import time
 import io
-import requests
+import textwrap
+import traceback
+import uuid
 
 import database
 from blueprints import register_blueprints, validation_errors
 from config import Config
 from database import SessionLocal
-from schemas import PasswordResetConfirmIn, RegisterIn, UserUpdateIn
+from schemas import PasswordResetConfirmIn, RegisterIn, UserUpdateIn, MemeIn
 from services import (
     ServiceError,
     achievement_service,
@@ -23,33 +25,24 @@ from services import (
     sticker_service,
     user_service,
 )
+from utils import images
 from utils.decorators import load_current_user, login_required
 
 app = Flask(__name__)
 app.config.from_object(Config)
 app.secret_key = Config.SECRET_KEY
 
-# --- НАСТРОЙКИ GIGACHAT ---
-GIGACHAT_CREDENTIALS = "MDFhMTdhYTEtMmNlYy03YzAyLWFlYzYtNGU0NDEyZTg4YmUzOjVkYjNlMjUzLTQ4NTktNDg5OS1iMzQ2LTQyMWZhYzBlNzE5Yg=="
-
-# --- ЖЕСТКАЯ ПРИВЯЗКА ПУТЕЙ ---
-# Получаем абсолютный путь к папке, где лежит app.py
+# --- НАСТРОЙКИ ПУТЕЙ ---
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+os.makedirs(Config.UPLOAD_FOLDER, exist_ok=True)
+app.static_folder = Config.STATIC_FOLDER
 
-# Строим путь к папке uploads относительно BASE_DIR
-app.config['UPLOAD_FOLDER'] = os.path.join(BASE_DIR, 'static', 'uploads')
-os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
-
-# Указываем Flask, где искать статические файлы (css, js, images)
-app.static_folder = os.path.join(BASE_DIR, 'static')
-
-# --- БАЗА ДАННЫХ (PostgreSQL) и JSON API: /users, /content, /files ---
+# --- БАЗА ДАННЫХ и JSON API ---
 database.init_app(app)
 register_blueprints(app)
 
 
 def _meme_card(meme, likes=0, dislikes=0, my_vote=0):
-    """Мем из БД -> словарь в формате, который ожидают шаблоны feed.html / projects.html."""
     return {
         "id": meme.id,
         "title": meme.title or "Без названия",
@@ -70,9 +63,13 @@ def _safe_next(default_endpoint):
     return url_for(default_endpoint)
 
 
+# ==========================================
+# HTML-РОУТЫ
+# ==========================================
+
 @app.route("/")
 def feed():
-    sort_type = request.args.get('sort', 'fresh')
+    sort_type = request.args.get("sort", "fresh")
     user = load_current_user()
     db = SessionLocal()
     try:
@@ -80,8 +77,9 @@ def feed():
         votes = social_service.my_votes(db, user, [m.id for m, _, _ in rows])
         items = [_meme_card(m, likes, dislikes, votes.get(m.id, 0)) for m, likes, dislikes in rows]
     finally:
-        db.close()
+        SessionLocal.remove()
     return render_template("feed.html", items=items, user=user, current_sort=sort_type)
+
 
 @app.route("/memes/<uuid:meme_id>/report", methods=["POST"])
 @login_required
@@ -98,6 +96,8 @@ def report_meme(meme_id):
         flash(e.message)
     else:
         flash("Жалоба отправлена на проверку")
+    finally:
+        SessionLocal.remove()
     return redirect(_safe_next("feed"))
 
 
@@ -107,9 +107,11 @@ def editor():
         "editor.html", user=load_current_user(), meme_id=request.args.get("meme_id", "")
     )
 
+
 @app.route("/ai")
 def ai():
     return render_template("ai.html", user=load_current_user())
+
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
@@ -146,30 +148,42 @@ def register():
                 token = user_service.login_new_user(db, user)
                 session["token"] = token.access_token
                 return redirect(url_for("projects"))
+            finally:
+                SessionLocal.remove()
 
     return render_template("register.html", errors=errors, form=form, user=None)
+
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
+        db = SessionLocal()
         try:
             token = user_service.login(
-                SessionLocal(), request.form.get("email", ""), request.form.get("password", "")
+                db, request.form.get("email", ""), request.form.get("password", "")
             )
         except ServiceError as e:
             flash(e.message)
         else:
             session["token"] = token.access_token
             return redirect(_safe_next("feed"))
+        finally:
+            SessionLocal.remove()
     return render_template("login.html", user=None)
+
 
 @app.route("/logout")
 def logout():
     token = session.get("token")
     if token:
-        user_service.logout(SessionLocal(), token)
+        db = SessionLocal()
+        try:
+            user_service.logout(db, token)
+        finally:
+            SessionLocal.remove()
     session.clear()
     return redirect(url_for("feed"))
+
 
 @app.route("/forgot-password", methods=["GET", "POST"])
 def forgot_password():
@@ -177,9 +191,14 @@ def forgot_password():
     if request.method == "POST":
         email = request.form.get("email", "").strip()
         if email:
-            user_service.request_password_reset(SessionLocal(), email)
+            db = SessionLocal()
+            try:
+                user_service.request_password_reset(db, email)
+            finally:
+                SessionLocal.remove()
         sent = True
     return render_template("forgot_password.html", sent=sent, user=None)
+
 
 @app.route("/reset-password", methods=["GET", "POST"])
 def reset_password():
@@ -191,7 +210,11 @@ def reset_password():
             if pw != pw2:
                 raise ServiceError("Пароли не совпадают")
             data = PasswordResetConfirmIn(token=token, password=pw)
-            user_service.reset_password(SessionLocal(), data.token, data.password)
+            db = SessionLocal()
+            try:
+                user_service.reset_password(db, data.token, data.password)
+            finally:
+                SessionLocal.remove()
         except ValidationError:
             error = "Пароль — от 6 до 64 символов"
         except ServiceError as e:
@@ -202,6 +225,7 @@ def reset_password():
             return redirect(url_for("login"))
     return render_template("reset_password.html", token=token, error=error, user=None)
 
+
 @app.route("/profile", methods=["GET", "POST"])
 @login_required
 def profile():
@@ -210,9 +234,11 @@ def profile():
 
     if request.method == "POST":
         try:
-            user_service.update_profile(db, user, UserUpdateIn(display_name=request.form.get("name", "")))
+            user_service.update_profile(
+                db, user, UserUpdateIn(display_name=request.form.get("name", ""))
+            )
             file = request.files.get("avatar_file")
-            if file and file.filename != '':
+            if file and file.filename != "":
                 user_service.set_avatar_file(db, user, file)
         except ValidationError:
             flash("Имя должно быть от 1 до 20 символов")
@@ -220,240 +246,472 @@ def profile():
             flash(e.message)
         else:
             flash("Профиль успешно обновлен!")
+        finally:
+            SessionLocal.remove()
         return redirect(url_for("profile"))
 
-    achievement_service.award_if_needed(db, user)
-    badges, meme_count = achievement_service.profile_badges(db, user)
-    view_user = {"name": user.display_name, "avatar": user.avatar}
-    my_projects = content_service.list_my_memes(db, user)
+    try:
+        achievement_service.award_if_needed(db, user)
+        badges, meme_count = achievement_service.profile_badges(db, user)
+        view_user = {"name": user.display_name, "avatar": user.avatar}
+        my_projects = content_service.list_my_memes(db, user)
+    finally:
+        SessionLocal.remove()
     return render_template(
         "profile.html", user=view_user, email=user.email,
         my_projects=my_projects, badges=badges, meme_count=meme_count,
     )
 
+
 @app.route("/projects")
 @login_required
 def projects():
     user = load_current_user()
-    my_items = [_meme_card(m) for m in content_service.list_my_memes(SessionLocal(), user)]
+    db = SessionLocal()
+    try:
+        my_items = [_meme_card(m) for m in content_service.list_my_memes(db, user)]
+    finally:
+        SessionLocal.remove()
     return render_template("projects.html", items=my_items, user=user)
+
 
 @app.route("/projects/<uuid:project_id>/publish", methods=["POST"])
 @login_required
 def publish_project(project_id):
     db = SessionLocal()
     try:
-        content_service.submit_for_moderation(db, content_service.get_meme(db, project_id), load_current_user())
+        content_service.submit_for_moderation(
+            db, content_service.get_meme(db, project_id), load_current_user()
+        )
     except ServiceError as e:
         flash(e.message)
     else:
         flash("Мем отправлен на модерацию")
+    finally:
+        SessionLocal.remove()
     return redirect(url_for("projects"))
+
 
 @app.route("/projects/<uuid:project_id>/delete", methods=["POST"])
 @login_required
 def delete_project(project_id):
     db = SessionLocal()
     try:
-        content_service.delete_meme(db, content_service.get_meme(db, project_id), load_current_user())
+        content_service.delete_meme(
+            db, content_service.get_meme(db, project_id), load_current_user()
+        )
     except ServiceError as e:
         flash(e.message)
+    finally:
+        SessionLocal.remove()
     return redirect(url_for("projects"))
 
+
 # ==========================================
-# ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ДЛЯ AI
+# AI-ХЕЛПЕРЫ
 # ==========================================
 
+def _giga_client():
+    return GigaChat(
+        base_url=Config.GIGACHAT_BASE_URL,
+        credentials=Config.GIGACHAT_CREDENTIALS,
+        scope=Config.GIGACHAT_SCOPE,
+        verify_ssl_certs=False,
+        model=Config.GIGACHAT_MODEL,
+        timeout=120,
+    )
+
+
+def _image_from_response(giga, answer_text: str):
+    match = re.search(r'!\[[^\]]*\]\(([^)]+)\)', answer_text)
+    if match:
+        file_id = match.group(1)
+        try:
+            image = giga.get_image(file_id)
+            if isinstance(image.content, bytes):
+                return base64.b64encode(image.content).decode("utf-8")
+            return image.content
+        except Exception as e:
+            print(f"get_image (markdown) error: {e}")
+
+    match = re.search(r'<img[^>]+src="([^"]+)"', answer_text)
+    if match:
+        file_id = match.group(1)
+        try:
+            image = giga.get_image(file_id)
+            if isinstance(image.content, bytes):
+                return base64.b64encode(image.content).decode("utf-8")
+            return image.content
+        except Exception as e:
+            print(f"get_image (<img>) error: {e}")
+
+    return None
+
+
 def generate_image_gigachat(prompt_text):
-    """Генерация картинки через встроенную функцию text2image в GigaChat"""
     try:
-        giga = GigaChat(
-            base_url="https://api.giga.chat/v1",
-            credentials=GIGACHAT_CREDENTIALS,
-            verify_ssl_certs=False,
-            model="GigaChat-2" # Используем стабильную модель для рисования
-        )
-        
+        giga = _giga_client()
         payload = Chat(
             messages=[
                 Messages(role=MessagesRole.SYSTEM, content="Ты — Василий Кандинский. Ты генерируешь изображения по запросу пользователя."),
-                Messages(role=MessagesRole.USER, content=prompt_text)
+                Messages(role=MessagesRole.USER, content=prompt_text),
             ],
-            function_call="auto"
+            function_call="auto",
         )
-        
         response = giga.chat(payload)
-        answer_text = response.choices[0].message.content
-        
-        match = re.search(r'<img src="([^"]+)"', answer_text)
-        
-        if match:
-            file_id = match.group(1)
-            image = giga.get_image(file_id)
-            
-            if isinstance(image.content, bytes):
-                return base64.b64encode(image.content).decode('utf-8')
-            else:
+        answer_text = response.choices[0].message.content or ""
+
+        attachments = getattr(response.choices[0].message, "attachments", None)
+        if attachments:
+            try:
+                file_id = attachments[0] if isinstance(attachments[0], str) else attachments[0].id_
+                image = giga.get_image(file_id)
+                if isinstance(image.content, bytes):
+                    return base64.b64encode(image.content).decode("utf-8")
                 return image.content
-        
-        print(f"ОТВЕТ GIGACHAT БЕЗ КАРТИНКИ: {answer_text}")
+            except Exception as e:
+                print(f"attachments get_image error: {e}")
+
+        found = _image_from_response(giga, answer_text)
+        if found:
+            return found
+
         return None
-        
     except Exception as e:
         print(f"ОШИБКА ГЕНЕРАЦИИ GIGACHAT: {e}")
         return None
 
-def overlay_text_on_image(image_base64, text):
-    """Накладывает текст на картинку и возвращает путь к файлу"""
+
+def _load_font(size: int):
+    candidates = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+        os.path.join(Config.STATIC_FOLDER, "fonts", "Impact.ttf"),
+    ]
+    for path in candidates:
+        if os.path.isfile(path):
+            try:
+                return ImageFont.truetype(path, size=size)
+            except Exception:
+                continue
+    return ImageFont.load_default()
+
+
+def overlay_text_on_image(image_base64, text, user_id):
+    """Накладывает текст и сохраняет в папку пользователя (memes/<user_id>/)."""
     image_data = base64.b64decode(image_base64)
     img = Image.open(io.BytesIO(image_data)).convert("RGB")
-    
-    try:
-        font = ImageFont.truetype("/System/Library/Fonts/Supplemental/Impact.ttf", size=60)
-    except:
-        font = ImageFont.load_default()
-    
     draw = ImageDraw.Draw(img)
-    text = text.upper()
+
+    text = (text or "").upper().strip()
+    if not text:
+        text = "MEME"
+
+    font_size = min(50, img.height // 8)
+    wrapped = text
     
-    bbox = draw.textbbox((0, 0), text, font=font)
+    while font_size > 14:
+        font = _load_font(font_size)
+        avg_char_width = draw.textlength("A", font=font)
+        max_chars = int((img.width * 0.8) / max(1, avg_char_width))
+        
+        wrapped = "\n".join(textwrap.wrap(text, width=max_chars))
+        bbox = draw.multiline_textbbox((0, 0), wrapped, font=font, spacing=6)
+        
+        if (bbox[2] - bbox[0]) <= img.width * 0.8 and (bbox[3] - bbox[1]) <= img.height * 0.4:
+            break
+        font_size -= 4
+
+    bbox = draw.multiline_textbbox((0, 0), wrapped, font=font, spacing=6)
     text_width = bbox[2] - bbox[0]
-    x = (img.width - text_width) / 2
-    y = 20 
+    text_height = bbox[3] - bbox[1]
     
-    stroke_width = 4
-    for dx in range(-stroke_width, stroke_width + 1):
-        for dy in range(-stroke_width, stroke_width + 1):
-            draw.text((x + dx, y + dy), text, font=font, fill="black")
-            
-    draw.text((x, y), text, font=font, fill="white")
+    x = max(10, (img.width - text_width) / 2)
+    y = img.height - text_height - max(10, int(img.height * 0.05))
+
+    stroke_width = max(2, font_size // 15)
+    draw.multiline_text(
+        (x, y), wrapped, font=font, fill="white",
+        stroke_width=stroke_width, stroke_fill="black",
+        spacing=6, align="center",
+    )
+
+    # СОХРАНЯЕМ В ПАПКУ ПОЛЬЗОВАТЕЛЯ (memes/<user_id>/)
+    rel_dir = f"{Config.UPLOAD_SUBDIR}/memes/{user_id.hex}"
+    abs_dir = os.path.join(Config.STATIC_FOLDER, *rel_dir.split("/"))
+    os.makedirs(abs_dir, exist_ok=True)
     
-    filename = f"ai_meme_{int(time.time())}.jpg"
-    filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
-    img.save(filepath)
-    
-    return url_for('static', filename=f'uploads/{filename}')
+    filename = f"ai_meme_{int(time.time())}_{uuid.uuid4().hex[:6]}.jpg"
+    filepath = os.path.join(abs_dir, filename)
+    img.save(filepath, "JPEG", quality=90)
+
+    return f"{rel_dir}/{filename}"
 
 
 # ==========================================
-# МАРШРУТ AI-ЧАТА
+# AI-ЧАТ
 # ==========================================
 
 @app.route("/api/ai/chat", methods=["POST"])
+@login_required
 def ai_chat():
-    data = request.get_json()
-    user_text = data.get("text", "").strip()
+    data = request.get_json(silent=True) or {}
+    user_text = (data.get("text") or "").strip()
     image_base64 = data.get("image")
 
     if not user_text and not image_base64:
         return jsonify({"error": "Пустой запрос"}), 400
 
     lower_text = user_text.lower()
+    user = load_current_user()
+    
+    if "chat_history" not in session:
+        session["chat_history"] = []
+    history = session["chat_history"]
 
     try:
-        giga = GigaChat(
-            base_url="https://api.giga.chat/v1",
-            credentials=GIGACHAT_CREDENTIALS,
-            verify_ssl_certs=False,
-            model="GigaChat-2"
-        )
+        giga = _giga_client()
 
-        # 1. СЦЕНАРИЙ: Работа с прикрепленной картинкой
+        # 1. Работа с прикреплённой картинкой (Vision)
         if image_base64:
-            image_bytes = base64.b64decode(image_base64)
+            try:
+                image_bytes = base64.b64decode(image_base64)
+            except Exception:
+                return jsonify({"error": "Некорректная картинка"}), 400
+
             uploaded_file = giga.upload_file(("uploaded_image.jpg", image_bytes))
-            
-            system_prompt = "Ты — помощник по мемам. Опиши картинку и, если пользователь просит, придумай к ней смешную подпись."
-            user_prompt = user_text if user_text else "Что на этой картинке? Придумай к ней смешную подпись."
+            history.append({"role": "user", "content": user_text, "file_id": uploaded_file.id_})
+
+            caption_prompt = (
+                "Придумай короткую смешную подпись к этой картинке для мема. "
+                "Ответь ТОЛЬКО текстом подписи (до 10 слов). Без кавычек, без описания картинки, без слова 'Подпись:'."
+            )
+            if user_text:
+                caption_prompt = f"{user_text}. {caption_prompt}"
             
             payload = Chat(
                 messages=[
-                    Messages(role=MessagesRole.SYSTEM, content=system_prompt),
-                    Messages(role=MessagesRole.USER, content=user_prompt, 
-                             attachments=[{"id": uploaded_file.id_}])
+                    Messages(role=MessagesRole.SYSTEM, content="Ты — генератор коротких мемных подписей. Отвечай ТОЛЬКО текстом подписи."),
+                    Messages(role=MessagesRole.USER, content=caption_prompt, attachments=[uploaded_file.id_])
                 ]
             )
             response = giga.chat(payload)
-            answer = response.choices[0].message.content.strip()
+            caption = (response.choices[0].message.content or "").strip()
             
-            return jsonify({"answer": answer})
+            caption = caption.replace('"', '').replace('«', '').replace('»', '')
+            if caption.lower().startswith("подпись:"):
+                caption = caption[8:].strip()
 
-        # 2. СЦЕНАРИЙ: Создание полноценного мема
-        elif "создай мем" in lower_text or "сделай мем" in lower_text:
-            response = giga.chat({
-                "messages": [
-                    {"role": "system", "content": "Ты — генератор коротких мемных подписей. Отвечай ТОЛЬКО текстом подписи."},
-                    {"role": "user", "content": lower_text}
-                ]
-            })
-            caption = response.choices[0].message.content.strip()
+            wants_overlay = any(
+                w in lower_text
+                for w in ("сделай мем", "наложи текст", "мем из", "создай мем", "наложи подпись", "наложи")
+            )
+
+            if wants_overlay and caption:
+                rel_path = overlay_text_on_image(
+                    base64.b64encode(image_bytes).decode("utf-8"), caption, user.id
+                )
+                
+                meme_id = None
+                db = SessionLocal()
+                try:
+                    img_full_path = os.path.join(Config.STATIC_FOLDER, rel_path)
+                    from PIL import Image as PILImage
+                    with PILImage.open(img_full_path) as im:
+                        w, h = im.size
+                    meme_data = MemeIn(title=caption[:50] or "Мем из чата", image_path=rel_path, canvas_width=w, canvas_height=h)
+                    meme = content_service.create_meme(db, user, meme_data)
+                    meme_id = str(meme.id)
+                except Exception as e:
+                    print(f"ОШИБКА СОЗДАНИЯ ПРОЕКТА: {e}")
+                    traceback.print_exc()
+                    meme_id = f"ОШИБКА: {e}"
+                finally:
+                    SessionLocal.remove()
+
+                meme_url = url_for("static", filename=rel_path)
+                history.append({"role": "assistant", "content": f"Сделал мем с текстом: {caption}"})
+                session["chat_history"] = history
+                return jsonify({"meme_url": meme_url, "caption": caption, "meme_id": meme_id})
+
+            history.append({"role": "assistant", "content": caption})
+            session["chat_history"] = history
+            return jsonify({"answer": caption})
+
+        # ==========================================
+        # 2. ГЕНЕРАЦИЯ МЕМА С НУЛЯ (строгие триггеры)
+        # ==========================================
+        generate_triggers = ["создай мем", "сделай мем", "сгенерируй мем"]
+        if any(t in lower_text for t in generate_triggers):
+            # 2.1. Генерируем картинку
+            prompt_for_bg = user_text
+            for t in generate_triggers:
+                prompt_for_bg = prompt_for_bg.replace(t, "")
+            prompt_for_bg = prompt_for_bg.strip() or "забавный мем"
             
-            prompt_for_bg = lower_text.replace("создай мем", "").replace("сделай мем", "").strip()
             image_b64 = generate_image_gigachat(prompt_for_bg)
             
-            if image_b64:
-                meme_url = overlay_text_on_image(image_b64, caption)
-                return jsonify({"meme_url": meme_url, "caption": caption})
-            else:
-                return jsonify({"answer": f"Придумал текст: {caption}, но не смог нарисовать фон."})
+            if not image_b64:
+                return jsonify({"answer": "Не удалось нарисовать фон. Попробуйте ещё раз или измените запрос."})
 
-        # 3. СЦЕНАРИЙ: Просто генерация картинки
-        elif any(word in lower_text for word in ["нарисуй", "сгенерируй картинку", "создай картинку", "картинку с", "сгенерируй мем"]):
+            # 2.2. Придумываем короткую подпись
+            response = giga.chat({
+                "messages": [
+                    {"role": "system", "content": "Ты — генератор коротких мемных подписей. Отвечай ТОЛЬКО текстом подписи (до 10 слов). Без кавычек."},
+                    {"role": "user", "content": f"Придумай смешную подпись к картинке на тему: {prompt_for_bg}"}
+                ]
+            })
+            caption = (response.choices[0].message.content or "").strip()
+            caption = caption.replace('"', '').replace('«', '').replace('»', '')
+
+            # 2.3. Накладываем и сохраняем
+            rel_path = overlay_text_on_image(image_b64, caption, user.id)
+            
+            meme_id = None
+            db = SessionLocal()
+            try:
+                img_full_path = os.path.join(Config.STATIC_FOLDER, rel_path)
+                from PIL import Image as PILImage
+                with PILImage.open(img_full_path) as im:
+                    w, h = im.size
+                meme_data = MemeIn(title=caption[:50] or "Мем из чата", image_path=rel_path, canvas_width=w, canvas_height=h)
+                meme = content_service.create_meme(db, user, meme_data)
+                meme_id = str(meme.id)
+            except Exception as e:
+                print(f"ОШИБКА СОЗДАНИЯ ПРОЕКТА: {e}")
+                traceback.print_exc()
+                meme_id = f"ОШИБКА: {e}"
+            finally:
+                SessionLocal.remove()
+
+            meme_url = url_for("static", filename=rel_path)
+            history.append({"role": "user", "content": user_text})
+            history.append({"role": "assistant", "content": f"Сгенерировал мем: {caption}"})
+            session["chat_history"] = history
+            return jsonify({"meme_url": meme_url, "caption": caption, "meme_id": meme_id})
+
+        # ==========================================
+        # 3. Наложение текста на ПРЕДЫДУЩУЮ картинку
+        # ==========================================
+        if "наложи" in lower_text or "добавь текст" in lower_text:
+            last_file_id = None
+            for msg in reversed(history):
+                if msg.get("file_id"):
+                    last_file_id = msg["file_id"]
+                    break
+            
+            if not last_file_id:
+                return jsonify({"answer": "Я не вижу картинки в нашей истории. Прикрепите её, пожалуйста."})
+
+            try:
+                image_data = giga.get_image(last_file_id)
+                image_bytes = image_data.content
+            except Exception as e:
+                return jsonify({"error": f"Не удалось получить картинку: {e}"}), 500
+
+            caption_prompt = f"Придумай короткую подпись к картинке. Контекст: {user_text}. Отвечай ТОЛЬКО текстом подписи, до 10 слов."
+            messages = [
+                Messages(role=MessagesRole.SYSTEM, content="Отвечай ТОЛЬКО текстом подписи."),
+                Messages(role=MessagesRole.USER, content=caption_prompt, attachments=[last_file_id])
+            ]
+            response = giga.chat(Chat(messages=messages))
+            caption = (response.choices[0].message.content or "").strip()
+            caption = caption.replace('"', '').replace('«', '').replace('»', '')
+
+            rel_path = overlay_text_on_image(
+                base64.b64encode(image_bytes).decode("utf-8"), caption, user.id
+            )
+            
+            meme_id = None
+            db = SessionLocal()
+            try:
+                img_full_path = os.path.join(Config.STATIC_FOLDER, rel_path)
+                from PIL import Image as PILImage
+                with PILImage.open(img_full_path) as im:
+                    w, h = im.size
+                meme_data = MemeIn(title=caption[:50] or "Мем из чата", image_path=rel_path, canvas_width=w, canvas_height=h)
+                meme = content_service.create_meme(db, user, meme_data)
+                meme_id = str(meme.id)
+            except Exception as e:
+                print(f"ОШИБКА СОЗДАНИЯ ПРОЕКТА: {e}")
+                traceback.print_exc()
+                meme_id = f"ОШИБКА: {e}"
+            finally:
+                SessionLocal.remove()
+
+            meme_url = url_for("static", filename=rel_path)
+            history.append({"role": "user", "content": user_text})
+            history.append({"role": "assistant", "content": f"Наложил текст: {caption}"})
+            session["chat_history"] = history
+            
+            return jsonify({"meme_url": meme_url, "caption": caption, "meme_id": meme_id})
+
+        # ==========================================
+        # 4. Просто генерация картинки (без наложения)
+        # ==========================================
+        image_triggers = ["нарисуй", "сгенерируй картинку", "создай картинку", "картинку с"]
+        if any(word in lower_text for word in image_triggers):
             prompt = lower_text
-            for word in ["нарисуй", "сгенерируй картинку", "создай картинку", "картинку с", "сгенерируй мем"]:
+            for word in image_triggers:
                 prompt = prompt.replace(word, "")
-            prompt = prompt.strip()
-            if not prompt: prompt = "забавный мем"
+            prompt = prompt.strip() or "забавный мем"
             
             image_b64 = generate_image_gigachat(prompt)
             if image_b64:
                 return jsonify({"image": image_b64})
             return jsonify({"answer": "Не удалось сгенерировать картинку."})
 
-        # 4. СЦЕНАРИЙ: Обычный текстовый чат
-        else:
-            response = giga.chat({
-                "messages": [
-                    {"role": "system", "content": "Ты — креативный помощник по мемам. Отвечай кратко, с юмором."},
-                    {"role": "user", "content": user_text}
-                ]
-            })
-            answer = response.choices[0].message.content
-            return jsonify({"answer": answer})
+        # ==========================================
+        # 5. Обычный чат
+        # ==========================================
+        messages = [{"role": "system", "content": "Ты — креативный помощник по мемам. Отвечай кратко, с юмором."}]
+        for msg in history[-10:]:
+            messages.append({"role": msg["role"], "content": msg["content"]})
+        
+        messages.append({"role": "user", "content": user_text})
+        
+        response = giga.chat({"messages": messages})
+        answer = response.choices[0].message.content or ""
+        
+        history.append({"role": "user", "content": user_text})
+        history.append({"role": "assistant", "content": answer})
+        session["chat_history"] = history
+        
+        return jsonify({"answer": answer})
 
     except Exception as e:
         print(f"ОШИБКА GIGACHAT: {e}")
+        traceback.print_exc()
         return jsonify({"error": f"Ошибка GigaChat: {str(e)}"}), 500
 
 # ==========================================
-# МАРШРУТ РЕДАКТОРА
+# СТИКЕРЫ
 # ==========================================
 
 @app.route("/api/stickers", methods=["GET"])
 def api_stickers():
-    """Базовые стикеры (видны всем) и личные стикеры текущего пользователя."""
     stickers_dir = os.path.join(app.static_folder, "stickers")
     global_urls = []
     if os.path.exists(stickers_dir):
         files = [
-            f for f in os.listdir(stickers_dir)
-            if f.lower().endswith(('.png', '.jpg', '.jpeg', '.gif', '.webp'))
+            f
+            for f in os.listdir(stickers_dir)
+            if f.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".webp"))
         ]
         files.sort()
-        global_urls = [url_for('static', filename=f'stickers/{f}') for f in files]
+        global_urls = [url_for("static", filename=f"stickers/{f}") for f in files]
 
     db = SessionLocal()
     try:
         mine = sticker_service.list_mine(db, load_current_user())
     finally:
-        db.close()
+        SessionLocal.remove()
     return jsonify({"global": global_urls, "mine": mine})
 
 
 @app.route("/api/stickers", methods=["POST"])
 @login_required
 def upload_sticker():
-    """Загрузить личный стикер: картинка уменьшается и сжимается автоматически."""
     file = request.files.get("file")
     if file is None:
         raise ServiceError("Не передан файл (поле file)", 400, "file")
@@ -461,7 +719,7 @@ def upload_sticker():
     try:
         sticker = sticker_service.create_sticker(db, load_current_user(), file)
     finally:
-        db.close()
+        SessionLocal.remove()
     return jsonify(sticker), 201
 
 
@@ -472,8 +730,9 @@ def delete_sticker(sticker_id):
     try:
         sticker_service.delete_sticker(db, load_current_user(), sticker_id)
     finally:
-        db.close()
+        SessionLocal.remove()
     return "", 204
+
 
 if __name__ == "__main__":
     app.run(debug=True, port=5001)

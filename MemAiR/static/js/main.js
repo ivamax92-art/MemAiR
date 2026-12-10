@@ -1,40 +1,47 @@
 document.addEventListener('DOMContentLoaded', () => {
     
     // ==========================================
-    // 1. ЛОГИКА ДЛЯ ЛЕНТЫ (ЛАЙТБОКС)
+    // 1. ЛОГИКА ДЛЯ ЛАЙТБОКСА (ЛЕНТА + ЧАТ)
     // ==========================================
     const lightbox = document.getElementById('memeLightbox');
     const lightboxImg = document.getElementById('lightboxImg');
     const closeBtn = document.querySelector('.close-btn');
-    const imageWrappers = document.querySelectorAll('.meme-image-wrapper');
 
     if (lightbox && lightboxImg) {
-        // Навешиваем событие клика на каждую картинку в ленте
-        imageWrappers.forEach(wrapper => {
+        const openLightbox = (src) => {
+            if (!src) return;
+            lightboxImg.src = src;
+            lightbox.classList.add('active');
+            document.body.style.overflow = 'hidden'; 
+        };
+
+        const closeLightbox = () => {
+            lightbox.classList.remove('active');
+            document.body.style.overflow = ''; 
+            setTimeout(() => { lightboxImg.src = ''; }, 300); 
+        };
+
+        document.querySelectorAll('.meme-image-wrapper').forEach(wrapper => {
             wrapper.addEventListener('click', () => {
-                const imgSrc = wrapper.getAttribute('data-src');
-                if (imgSrc) {
-                    lightboxImg.src = imgSrc;
-                    lightbox.classList.add('active');
-                    document.body.style.overflow = 'hidden'; // Отключаем скролл страницы
-                }
+                openLightbox(wrapper.getAttribute('data-src'));
             });
         });
 
-        // Функция закрытия лайтбокса
-        const closeLightbox = () => {
-            lightbox.classList.remove('active');
-            document.body.style.overflow = ''; // Возвращаем скролл
-        };
+        const chatMessages = document.getElementById('chatMessages');
+        if (chatMessages) {
+            chatMessages.addEventListener('click', (e) => {
+                if (e.target.classList.contains('chat-image')) {
+                    openLightbox(e.target.src);
+                }
+            });
+        }
 
-        // Закрытие по клику на фон или крестик
         lightbox.addEventListener('click', (e) => {
             if (e.target === lightbox || e.target === closeBtn) {
                 closeLightbox();
             }
         });
 
-        // Закрытие по нажатию на клавишу Esc
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && lightbox.classList.contains('active')) {
                 closeLightbox();
@@ -54,7 +61,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (chatMessages && chatInput && sendBtn) {
         let selectedImageBase64 = null;
 
-        // Обработка прикрепления файла (скрепка)
         if (attachBtn && fileInput) {
             attachBtn.addEventListener('click', () => fileInput.click());
             fileInput.addEventListener('change', (e) => {
@@ -62,7 +68,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (file) {
                     const reader = new FileReader();
                     reader.onload = (event) => {
-                        // Убираем префикс "data:image/jpeg;base64," для отправки на сервер
                         selectedImageBase64 = event.target.result.split(',')[1];
                         chatInput.placeholder = "Картинка прикреплена. Напишите текст...";
                         chatInput.focus();
@@ -72,32 +77,29 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
-        // Отправка сообщения
         async function sendMessage() {
             const text = chatInput.value.trim();
             if (!text && !selectedImageBase64) return;
 
-            // Показываем сообщение пользователя
             if (selectedImageBase64) {
                 const userBubble = addMessage(text || "Вот картинка", 'user').querySelector('.message-bubble');
                 const img = document.createElement('img');
                 img.src = `data:image/jpeg;base64,${selectedImageBase64}`;
                 img.className = 'chat-image';
-                img.style.maxWidth = '200px'; // Ограничиваем размер превью
+                img.style.maxWidth = '200px';
+                img.onload = () => { chatMessages.scrollTop = chatMessages.scrollHeight; };
                 userBubble.appendChild(img);
             } else {
                 addMessage(text, 'user');
             }
 
-            // Формируем данные для отправки
             const payload = { text: text, image: selectedImageBase64 };
             
-            // Очищаем поле ввода
             chatInput.value = '';
             chatInput.placeholder = "Напиши запрос...";
-            selectedImageBase64 = null; // Сбрасываем картинку
+            selectedImageBase64 = null;
+            if (fileInput) fileInput.value = '';
 
-            // Показываем "думает..."
             const loadingMsg = addMessage('Нейросеть думает...', 'ai', true);
 
             try {
@@ -108,31 +110,57 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
                 const data = await resp.json();
                 
-                loadingMsg.remove(); // Убираем "думает..."
+                loadingMsg.remove(); 
                 
-                // Обработка ответов от сервера
                 if (data.meme_url) {
-                    // Пришел готовый мем (картинка + текст)
                     const bubble = addMessage(`Текст мема: "${data.caption}"`, 'ai').querySelector('.message-bubble');
+                    
                     const img = document.createElement('img');
                     img.src = data.meme_url;
                     img.className = 'chat-image';
+                    img.onload = () => { chatMessages.scrollTop = chatMessages.scrollHeight; };
                     bubble.appendChild(img);
+
+                    const btnContainer = document.createElement('div');
+                    btnContainer.style.marginTop = '12px';
+                    btnContainer.style.display = 'flex';
+                    btnContainer.style.gap = '8px';
+                    btnContainer.style.flexWrap = 'wrap';
+                    
+                    // --- ЛОГИКА ВЫВОДА ОШИБКИ ---
+                    if (data.meme_id && !String(data.meme_id).startsWith("ОШИБКА")) {
+                        const btnEditor = document.createElement('a');
+                        btnEditor.href = `/editor?meme_id=${data.meme_id}`;
+                        btnEditor.textContent = '✏️ Открыть в редакторе';
+                        btnEditor.style.cssText = 'display: inline-block; padding: 10px 16px; background: var(--color-purple); color: white; border-radius: 8px; font-weight: 600; text-decoration: none; font-size: 14px;';
+                        btnContainer.appendChild(btnEditor);
+                    } else {
+                        const errorMsg = document.createElement('div');
+                        errorMsg.textContent = '⚠️ ' + (data.meme_id || 'Не удалось автосохранить проект');
+                        errorMsg.style.cssText = 'font-size: 12px; color: #ff4757; width: 100%; margin-bottom: 4px; background: #ffe0e0; padding: 8px; border-radius: 6px;';
+                        btnContainer.appendChild(errorMsg);
+                    }
+
+                    const btnProjects = document.createElement('a');
+                    btnProjects.href = '/projects';
+                    btnProjects.textContent = '📁 Мои проекты';
+                    btnProjects.style.cssText = 'display: inline-block; padding: 10px 16px; background: #F4F5F7; color: var(--text-main); border-radius: 8px; font-weight: 600; text-decoration: none; font-size: 14px;';
+                    btnContainer.appendChild(btnProjects);
+
+                    bubble.appendChild(btnContainer);
                 } 
                 else if (data.image) {
-                    // Пришла просто сгенерированная картинка (base64)
                     const bubble = addMessage('', 'ai').querySelector('.message-bubble');
                     const img = document.createElement('img');
                     img.src = `data:image/jpeg;base64,${data.image}`;
                     img.className = 'chat-image';
+                    img.onload = () => { chatMessages.scrollTop = chatMessages.scrollHeight; };
                     bubble.appendChild(img);
                 }
                 else if (data.answer) {
-                    // Пришел обычный текст
                     addMessage(data.answer, 'ai');
                 } 
                 else {
-                    // Пришла ошибка
                     addMessage('Ошибка: ' + (data.error || 'неизвестная ошибка'), 'ai');
                 }
             } catch (e) {
@@ -141,7 +169,6 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        // Вспомогательная функция добавления сообщения в чат
         function addMessage(text, sender, isTemp = false) {
             const div = document.createElement('div');
             div.className = 'message ' + sender;
@@ -158,14 +185,12 @@ document.addEventListener('DOMContentLoaded', () => {
             div.appendChild(bubble);
             chatMessages.appendChild(div);
             
-            // Прокрутка вниз
             chatMessages.scrollTop = chatMessages.scrollHeight;
             return div;
         }
 
-        // Слушатели событий для чата
         sendBtn.addEventListener('click', sendMessage);
-        chatInput.addEventListener('keypress', (e) => {
+        chatInput.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') sendMessage();
         });
     }
@@ -219,9 +244,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     const data = await resp.json();
                     const card = btn.closest('.meme-card');
                     if (card) updateCard(card, data);
-                } catch (e) {
-                    // сеть недоступна — оставляем как было
-                }
+                } catch (e) {}
             });
         });
     }

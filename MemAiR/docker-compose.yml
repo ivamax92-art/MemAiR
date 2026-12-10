@@ -6,6 +6,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-memair}
       POSTGRES_USER: ${POSTGRES_USER:-memair}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-memair}
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
@@ -28,6 +30,15 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-memair}:${POSTGRES_PASSWORD:-memair}@db:5432/${POSTGRES_DB:-memair}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8000}
+      # --- UTF-8 ---
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+      # --- GigaChat (обязательно!) ---
+      GIGACHAT_CREDENTIALS: ${GIGACHAT_CREDENTIALS}
+      GIGACHAT_SCOPE: ${GIGACHAT_SCOPE:-GIGACHAT_API_PERS}
+      GIGACHAT_MODEL: ${GIGACHAT_MODEL:-GigaChat-3-Ultra}
     ports:
       - "${APP_PORT:-8000}:8000"
     volumes:

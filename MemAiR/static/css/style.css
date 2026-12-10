@@ -113,26 +113,76 @@ button { cursor: pointer; border: none; background: none; font-family: inherit; 
 /* =========================================
    4. AI-ЧАТ
    ========================================= */
-.chat-wrapper { flex: 1; display: flex; justify-content: center; padding: 24px; height: calc(100vh - 90px); }
-.chat-container { width: 100%; max-width: 900px; background: rgba(255,255,255,0.95); backdrop-filter: blur(10px); border-radius: var(--radius-lg); box-shadow: 0 8px 32px rgba(0,0,0,0.1); display: flex; flex-direction: column; overflow: hidden; border: 1px solid rgba(228,98,251,0.2); }
-.chat-messages { flex: 1; padding: 32px; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; }
-.message { display: flex; gap: 16px; max-width: 80%; }
+.chat-wrapper { 
+    display: flex; 
+    justify-content: center; 
+    padding: 24px; 
+    height: calc(100vh - 90px); 
+    box-sizing: border-box;
+    overflow: hidden; 
+}
+
+.chat-container { 
+    width: 100%; 
+    max-width: 900px; 
+    background: rgba(255,255,255,0.95); 
+    backdrop-filter: blur(10px); 
+    border-radius: var(--radius-lg); 
+    box-shadow: 0 8px 32px rgba(0,0,0,0.1); 
+    border: 1px solid rgba(228,98,251,0.2); 
+    
+    /* ВОТ ГЛАВНЫЙ СЕКРЕТ: CSS GRID */
+    display: grid;
+    grid-template-rows: 1fr auto; /* 1fr - сообщения (растягиваются), auto - инпут (по размеру) */
+    height: 100%;
+    overflow: hidden;
+}
+
+.chat-messages { 
+    padding: 24px; 
+    overflow-y: auto; /* Скролл только здесь */
+    display: flex; 
+    flex-direction: column; 
+    gap: 16px; 
+    /* Убираем flex: 1, Grid сам распределит место */
+}
+
+/* Ограничиваем картинки, чтобы они не раздували контейнер */
+.chat-image { 
+    max-width: 100%; 
+    max-height: 350px; 
+    object-fit: contain; 
+    border-radius: 12px; 
+    margin-top: 10px; 
+    display: block; 
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1); 
+    cursor: pointer;
+    transition: transform 0.2s;
+}
+
+.chat-image:hover {
+    transform: scale(1.02); /* Легкое увеличение при наведении */
+}
+
+/* Оформление сообщений (оставляем как было) */
+.message-bubble { padding: 16px 20px; border-radius: var(--radius-lg); font-size: 15px; line-height: 1.5; position: relative; white-space: normal; word-break: break-word; }
+.message { display: flex; gap: 16px; max-width: 85%; }
 .message.ai { align-self: flex-start; }
 .message.user { align-self: flex-end; flex-direction: row-reverse; }
 .message-avatar { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .message.ai .message-avatar { background: #FCE6FF; border: 2px solid var(--color-purple); font-size: 20px; }
 .message.user .message-avatar { background: #FFF3E0; border: 2px solid var(--color-orange); font-weight: 700; color: #4A2C00; }
-.message-bubble { padding: 16px 20px; border-radius: var(--radius-lg); font-size: 16px; line-height: 1.5; position: relative; white-space: pre-wrap; }
 .message.ai .message-bubble { background: #F4F5F7; color: var(--text-main); border-top-left-radius: 4px; }
 .message.user .message-bubble { background: linear-gradient(135deg, var(--color-purple), #d45bf0); color: white; border-top-right-radius: 4px; box-shadow: 0 4px 12px rgba(228,98,251,0.3); }
-.chat-input-area { padding: 20px 32px; background: white; border-top: 1px solid var(--border-color); display: flex; align-items: flex-end; gap: 12px; }
+
+/* Поле ввода (оставляем как было, Grid сам прижмет его вниз) */
+.chat-input-area { padding: 16px 24px; background: white; border-top: 1px solid var(--border-color); display: flex; align-items: flex-end; gap: 12px; }
 .btn-attach { width: 48px; height: 48px; border-radius: var(--radius-md); background: #F4F5F7; display: flex; align-items: center; justify-content: center; color: var(--text-muted); cursor: pointer; border: none; transition: 0.2s; flex-shrink: 0; }
 .btn-attach:hover { background: #FCE6FF; color: var(--color-purple); }
 .chat-input { width: 100%; background: #F4F5F7; border: 2px solid transparent; border-radius: var(--radius-md); padding: 14px 20px; font-family: inherit; font-size: 16px; color: var(--text-main); outline: none; transition: 0.2s; }
 .chat-input:focus { background: white; border-color: var(--color-purple); box-shadow: 0 0 0 4px rgba(228,98,251,0.1); }
 .btn-send { width: 48px; height: 48px; border-radius: var(--radius-md); background: var(--color-orange); display: flex; align-items: center; justify-content: center; color: #4A2C00; cursor: pointer; transition: 0.2s; border: none; flex-shrink: 0; }
 .btn-send:hover { background: var(--color-orange-hover); transform: scale(1.05); }
-.chat-image { max-width: 100%; border-radius: 12px; margin-top: 10px; display: block; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
 
 /* ---------- Админ-панель ---------- */
 .admin-body { background: #F4F5F7; margin: 0; }

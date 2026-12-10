@@ -4,31 +4,47 @@
 {% block content %}
 <div class="chat-wrapper">
     <div class="chat-container">
+        
+        <!-- ЗОНА СООБЩЕНИЙ -->
         <div class="chat-messages" id="chatMessages">
             <div class="message ai">
                 <div class="message-avatar">🤖</div>
                 <div class="message-bubble">
-                    Привет! Я твой AI-помощник. <br><br>
-                    📎 Ты можешь прикрепить картинку (скрепка слева), и я скажу, что на ней изображено.<br>
-                    ✍️ Напиши "придумай шутку про кота" — я отвечу текстом.<br>
-                    🖼 Напиши "создай мем про программиста" — я нарисую фон и наложу шутку.
+                    <b>👋 Привет! Я MemAI-помощник.</b><br><br>
+
+                    📎 <b>Прикрепи картинку:</b><br>
+                    • <i>«Опиши картинку»</i> — расскажу, что на ней.<br>
+                    • <i>«Придумай подпись»</i> — предложу текст без наложения.<br>
+                    • <i>«Сделай мем»</i> — придумаю текст и наложу на фото.<br><br>
+
+                    ✍️ <b>Без картинки:</b><br>
+                    • <i>«Придумай шутку про кота»</i> — отвечу текстом.<br><br>
+
+                    🖼 <b>Генерация:</b><br>
+                    • <i>«Создай мем про программиста»</i> — нарисую фон и наложу шутку.<br>
+                    • <i>«Нарисуй кота в космосе»</i> — просто сгенерирую картинку.
                 </div>
             </div>
         </div>
         
+        <!-- ЗОНА ВВОДА -->
         <div class="chat-input-area">
             <button class="btn-attach" id="attachBtn" title="Прикрепить картинку">
+                <!-- Иконка скрепки -->
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
                 </svg>
             </button>
             <input type="file" id="fileInput" accept="image/*" style="display: none;">
             
-            <input type="text" class="chat-input" id="chatInput" placeholder="Напиши запрос или прикрепи картинку...">
+            <input type="text" class="chat-input" id="chatInput" placeholder="Напиши запрос...">
+            
             <button class="btn-send" id="sendBtn">
+                <!-- Иконка самолетика -->
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
             </button>
         </div>
+        
     </div>
 </div>
 {% endblock %}

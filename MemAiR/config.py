@@ -19,6 +19,12 @@ class Config:
     DATABASE_URL = os.environ.get(
         "DATABASE_URL", "postgresql+psycopg://memair:memair@localhost:5432/memair"
     )
+    
+    # --- GigaChat ---
+    GIGACHAT_CREDENTIALS = os.environ.get("GIGACHAT_CREDENTIALS", "")
+    GIGACHAT_MODEL = os.environ.get("GIGACHAT_MODEL", "GigaChat-3-Ultra")
+    GIGACHAT_SCOPE = os.environ.get("GIGACHAT_SCOPE", "GIGACHAT_API_PERS")
+    GIGACHAT_BASE_URL = "https://api.giga.chat/v1"
 
     # JWT
     JWT_SECRET = os.environ.get("JWT_SECRET", SECRET_KEY)
