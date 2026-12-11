@@ -10,6 +10,7 @@ import time
 import io
 import textwrap
 import traceback
+import json
 import uuid
 
 import database
@@ -306,6 +307,37 @@ def delete_project(project_id):
         SessionLocal.remove()
     return redirect(url_for("projects"))
 
+@app.route("/projects/<uuid:project_id>/rate", methods=["POST"])
+@login_required
+def rate_project(project_id):
+    user = load_current_user()
+    db = SessionLocal()
+    try:
+        meme = content_service.get_meme(db, project_id)
+        if meme.author_id != user.id and not user.is_admin:
+            flash("Оценить мем может только автор")
+            return redirect(url_for("projects"))
+            
+        if not meme.image_path:
+            flash("У мема нет картинки для оценки")
+            return redirect(url_for("projects"))
+        
+        score = rate_meme_with_gigachat(meme.image_path)
+        
+        if score is not None:
+            meme.ai_score = score
+            db.commit()
+            flash(f"Мем оценён! Итоговый балл: {score}/100")
+        else:
+            flash("Не удалось получить оценку от нейросети")
+            
+    except Exception as e:
+        flash(f"Ошибка: {e}")
+    finally:
+        SessionLocal.remove()
+        
+    return redirect(url_for("projects"))
+
 
 # ==========================================
 # AI-ХЕЛПЕРЫ
@@ -399,6 +431,78 @@ def _load_font(size: int):
             except Exception:
                 continue
     return ImageFont.load_default()
+
+def rate_meme_with_gigachat(image_path):
+    """Отправляет картинку в GigaChat и просит оценить её по 5 критериям."""
+    try:
+        # Читаем файл с диска
+        full_path = os.path.join(Config.STATIC_FOLDER, image_path)
+        if not os.path.exists(full_path):
+            print(f"Файл не найден: {full_path}")
+            return None
+
+        with open(full_path, "rb") as f:
+            image_bytes = f.read()
+
+        giga = _giga_client()
+        uploaded_file = giga.upload_file(("meme_to_rate.jpg", image_bytes))
+
+        system_prompt = (
+            "Ты — ОЧЕНЬ строгий критик мемов. Ты видел тысячи мемов и тебя сложно удивить. "
+            "Оценивай по шкале от 1 до 100, где:\n"
+            "- 1-30: мусор, вообще не смешно, текст не связан с картинкой.\n"
+            "- 31-50: слабо, банально, видел такое сто раз.\n"
+            "- 51-70: средне, обычный мем, но не вызывает эмоций.\n"
+            "- 71-85: хорошо, смешно, можно послать другу.\n"
+            "- 86-100: ШЕДЕВР, гениально, такого я ещё не видел.\n"
+            "Будь безжалостен. Большинство мемов заслуживают 40-60 баллов. "
+            "Ставь высокие баллы только за реально смешные и оригинальные работы. "
+            "Твой ответ должен быть ТОЛЬКО валидным JSON-объектом. "
+            "Не пиши никакого текста до или после JSON. Не используй markdown-разметку (```json). "
+            "Пример: {\"humor\": 45, \"relevance\": 60, \"clarity\": 70, \"creativity\": 35, \"spread\": 50}"
+        )
+        
+        user_prompt = (
+            "Оцени этот мем по критериям:\n"
+            "1. humor (юмор, смешной ли, есть ли панчлайн)\n"
+            "2. relevance (связь текста и картинки)\n"
+            "3. clarity (понятность, легко ли считать смысл)\n"
+            "4. creativity (оригинальность идеи)\n"
+            "5. spread (вирусный потенциал, захочется ли поделиться)\n"
+            "Верни ТОЛЬКО JSON с этими пятью полями и числами от 1 до 100."
+        )
+
+        payload = Chat(
+            messages=[
+                Messages(role=MessagesRole.SYSTEM, content=system_prompt),
+                Messages(
+                    role=MessagesRole.USER, 
+                    content=user_prompt, 
+                    attachments=[uploaded_file.id_]
+                )
+            ]
+        )
+        
+        response = giga.chat(payload)
+        answer = (response.choices[0].message.content or "").strip()
+        
+        # Очищаем ответ от markdown
+        answer = answer.replace("```json", "").replace("```", "").strip()
+        
+        print(f"СЫРОЙ ОТВЕТ GIGACHAT: {answer}")
+
+        scores = json.loads(answer)
+        
+        # Считаем среднее и округляем
+        total = sum(scores.values()) / len(scores)
+        final_score = round(total)
+        
+        return final_score
+
+    except Exception as e:
+        print(f"ОШИБКА ОЦЕНКИ МЕМА: {e}")
+        traceback.print_exc()
+        return None
 
 
 def overlay_text_on_image(image_base64, text, user_id):

@@ -8,11 +8,18 @@
         <a href="{{ url_for('editor') }}" style="background: var(--color-purple); color: white; padding: 10px 20px; border-radius: 12px; font-weight: 600; text-decoration: none;">+ Создать новый</a>
     </div>
 
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        {% for message in messages %}
+          <div style="background: rgba(0,184,148,0.1); color: var(--success-color); padding: 15px; border-radius: 8px; margin-bottom: 10px; text-align: center; font-weight: 600;">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
     <div class="meme-grid">
         {% for p in items %}
         <article class="meme-card">
-            <!-- Теперь используем чистый CSS-класс, без встроенных скобок Jinja -->
-            <span class="status-badge {{ p.status }}">
+            <span class="status-badge {{ p.status }}" style="position: absolute; top: 16px; left: 16px; z-index: 10; background: rgba(255,255,255,0.9); padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
                 {{ {'published': 'Опубликовано', 'saved': 'Сохранён', 'on_moderation': 'На проверке', 'rejected': 'Отклонён'}.get(p.status, 'Черновик') }}
             </span>
             
@@ -21,6 +28,7 @@
             </div>
             <div style="padding: 16px; display: flex; flex-direction: column; gap: 15px;">
                 <h3>{{ p.title }}</h3>
+                
                 <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
                     <a href="{{ url_for('editor', meme_id=p.id) }}" style="padding: 8px 16px; border-radius: var(--radius-md); font-weight: 600; font-size: 14px; background: #F4F5F7; color: var(--text-main); text-decoration: none;">✏️ Редактировать</a>
                     
@@ -29,6 +37,23 @@
                         <button type="submit" style="padding: 8px 16px; border-radius: var(--radius-md); font-weight: 600; font-size: 14px; background: var(--color-purple); color: white; border: none; cursor: pointer;">Отправить на модерацию</button>
                     </form>
                     {% endif %}
+
+                    <!-- ЛОГИКА КНОПКИ ОЦЕНКИ -->
+                    {% if p.score > 0 %}
+                        <!-- Если оценка есть, показываем плашку -->
+                        <div style="padding: 8px 16px; border-radius: var(--radius-md); font-weight: 700; font-size: 14px; background: rgba(255, 193, 7, 0.15); color: #D97706; display: flex; align-items: center; gap: 6px;">
+                            ⭐ Оценка: {{ p.score }}/100
+                        </div>
+                    {% else %}
+                        <!-- Если оценки нет, показываем кнопку -->
+                        <form method="POST" action="{{ url_for('rate_project', project_id=p.id) }}" style="margin: 0;" onsubmit="let btn = this.querySelector('button'); btn.innerText='Оценка...'; btn.disabled=true; btn.style.opacity='0.7';">
+                            <button type="submit" style="padding: 8px 16px; border-radius: var(--radius-md); font-weight: 600; font-size: 14px; background: linear-gradient(135deg, var(--color-orange), #f59e0b); color: #4A2C00; border: none; cursor: pointer;">
+                                ⭐ Оценить мем
+                            </button>
+                        </form>
+                    {% endif %}
+                    <!-- ---------------------- -->
+
                     <form method="POST" action="{{ url_for('delete_project', project_id=p.id) }}" style="margin: 0 0 0 auto;" onsubmit="return confirm('Удалить проект?');">
                         <button type="submit" style="padding: 8px 16px; border-radius: var(--radius-md); font-weight: 600; font-size: 14px; background: rgba(255, 71, 87, 0.1); color: var(--danger-color); border: none; cursor: pointer;">🗑</button>
                     </form>

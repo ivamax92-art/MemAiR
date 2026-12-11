@@ -24,7 +24,7 @@
 
 body {
     font-family: var(--font-family);
-    background-image: url('../images/fon.jpg'); /* Обратите внимание на ../ */
+    background-image: url('../images/osnova_fon.png'); /* Обратите внимание на ../ */
     background-size: cover;
     background-position: center;
     background-attachment: fixed;
