@@ -354,13 +354,14 @@ def generate_image_gigachat(prompt_text):
         payload = Chat(
             messages=[
                 Messages(role=MessagesRole.SYSTEM, content="Ты — Василий Кандинский. Ты генерируешь изображения по запросу пользователя."),
-                Messages(role=MessagesRole.USER, content=prompt_text),
+                Messages(role=MessagesRole.USER, content=f"Нарисуй: {prompt_text}"),
             ],
             function_call="auto",
         )
         response = giga.chat(payload)
         answer_text = response.choices[0].message.content or ""
 
+        # 1. Проверяем attachments (новый формат)
         attachments = getattr(response.choices[0].message, "attachments", None)
         if attachments:
             try:
@@ -372,10 +373,13 @@ def generate_image_gigachat(prompt_text):
             except Exception as e:
                 print(f"attachments get_image error: {e}")
 
+        # 2. Проверяем markdown или теги img
         found = _image_from_response(giga, answer_text)
         if found:
             return found
 
+        # 3. Если ничего не нашли — выводим ответ в консоль для отладки
+        print(f"ОТВЕТ БЕЗ КАРТИНКИ: {answer_text}")
         return None
     except Exception as e:
         print(f"ОШИБКА ГЕНЕРАЦИИ GIGACHAT: {e}")
@@ -448,10 +452,6 @@ def overlay_text_on_image(image_base64, text, user_id):
     return f"{rel_dir}/{filename}"
 
 
-# ==========================================
-# AI-ЧАТ
-# ==========================================
-
 @app.route("/api/ai/chat", methods=["POST"])
 @login_required
 def ai_chat():
@@ -472,7 +472,9 @@ def ai_chat():
     try:
         giga = _giga_client()
 
-        # 1. Работа с прикреплённой картинкой (Vision)
+        # ==========================================
+        # СЦЕНАРИЙ 3: Прикреплена картинка (Vision + наложение)
+        # ==========================================
         if image_base64:
             try:
                 image_bytes = base64.b64decode(image_base64)
@@ -482,6 +484,7 @@ def ai_chat():
             uploaded_file = giga.upload_file(("uploaded_image.jpg", image_bytes))
             history.append({"role": "user", "content": user_text, "file_id": uploaded_file.id_})
 
+            # Строгий промпт для подписи
             caption_prompt = (
                 "Придумай короткую смешную подпись к этой картинке для мема. "
                 "Ответь ТОЛЬКО текстом подписи (до 10 слов). Без кавычек, без описания картинки, без слова 'Подпись:'."
@@ -498,6 +501,7 @@ def ai_chat():
             response = giga.chat(payload)
             caption = (response.choices[0].message.content or "").strip()
             
+            # Очистка от лишних символов
             caption = caption.replace('"', '').replace('«', '').replace('»', '')
             if caption.lower().startswith("подпись:"):
                 caption = caption[8:].strip()
@@ -534,27 +538,23 @@ def ai_chat():
                 session["chat_history"] = history
                 return jsonify({"meme_url": meme_url, "caption": caption, "meme_id": meme_id})
 
+            # Если просят просто описать/придумать подпись
             history.append({"role": "assistant", "content": caption})
             session["chat_history"] = history
             return jsonify({"answer": caption})
 
         # ==========================================
-        # 2. ГЕНЕРАЦИЯ МЕМА С НУЛЯ (строгие триггеры)
+        # СЦЕНАРИЙ 4: "Создай мем про..." (Генерация с нуля)
         # ==========================================
-        generate_triggers = ["создай мем", "сделай мем", "сгенерируй мем"]
-        if any(t in lower_text for t in generate_triggers):
-            # 2.1. Генерируем картинку
-            prompt_for_bg = user_text
-            for t in generate_triggers:
-                prompt_for_bg = prompt_for_bg.replace(t, "")
-            prompt_for_bg = prompt_for_bg.strip() or "забавный мем"
+        if "создай мем" in lower_text or "сгенерируй мем" in lower_text:
+            prompt_for_bg = user_text.replace("создай мем", "").replace("сгенерируй мем", "").strip() or "забавный мем"
             
+            # Генерируем фон
             image_b64 = generate_image_gigachat(prompt_for_bg)
-            
             if not image_b64:
                 return jsonify({"answer": "Не удалось нарисовать фон. Попробуйте ещё раз или измените запрос."})
 
-            # 2.2. Придумываем короткую подпись
+            # Придумываем подпись
             response = giga.chat({
                 "messages": [
                     {"role": "system", "content": "Ты — генератор коротких мемных подписей. Отвечай ТОЛЬКО текстом подписи (до 10 слов). Без кавычек."},
@@ -564,7 +564,7 @@ def ai_chat():
             caption = (response.choices[0].message.content or "").strip()
             caption = caption.replace('"', '').replace('«', '').replace('»', '')
 
-            # 2.3. Накладываем и сохраняем
+            # Накладываем и сохраняем
             rel_path = overlay_text_on_image(image_b64, caption, user.id)
             
             meme_id = None
@@ -591,70 +591,14 @@ def ai_chat():
             return jsonify({"meme_url": meme_url, "caption": caption, "meme_id": meme_id})
 
         # ==========================================
-        # 3. Наложение текста на ПРЕДЫДУЩУЮ картинку
-        # ==========================================
-        if "наложи" in lower_text or "добавь текст" in lower_text:
-            last_file_id = None
-            for msg in reversed(history):
-                if msg.get("file_id"):
-                    last_file_id = msg["file_id"]
-                    break
-            
-            if not last_file_id:
-                return jsonify({"answer": "Я не вижу картинки в нашей истории. Прикрепите её, пожалуйста."})
-
-            try:
-                image_data = giga.get_image(last_file_id)
-                image_bytes = image_data.content
-            except Exception as e:
-                return jsonify({"error": f"Не удалось получить картинку: {e}"}), 500
-
-            caption_prompt = f"Придумай короткую подпись к картинке. Контекст: {user_text}. Отвечай ТОЛЬКО текстом подписи, до 10 слов."
-            messages = [
-                Messages(role=MessagesRole.SYSTEM, content="Отвечай ТОЛЬКО текстом подписи."),
-                Messages(role=MessagesRole.USER, content=caption_prompt, attachments=[last_file_id])
-            ]
-            response = giga.chat(Chat(messages=messages))
-            caption = (response.choices[0].message.content or "").strip()
-            caption = caption.replace('"', '').replace('«', '').replace('»', '')
-
-            rel_path = overlay_text_on_image(
-                base64.b64encode(image_bytes).decode("utf-8"), caption, user.id
-            )
-            
-            meme_id = None
-            db = SessionLocal()
-            try:
-                img_full_path = os.path.join(Config.STATIC_FOLDER, rel_path)
-                from PIL import Image as PILImage
-                with PILImage.open(img_full_path) as im:
-                    w, h = im.size
-                meme_data = MemeIn(title=caption[:50] or "Мем из чата", image_path=rel_path, canvas_width=w, canvas_height=h)
-                meme = content_service.create_meme(db, user, meme_data)
-                meme_id = str(meme.id)
-            except Exception as e:
-                print(f"ОШИБКА СОЗДАНИЯ ПРОЕКТА: {e}")
-                traceback.print_exc()
-                meme_id = f"ОШИБКА: {e}"
-            finally:
-                SessionLocal.remove()
-
-            meme_url = url_for("static", filename=rel_path)
-            history.append({"role": "user", "content": user_text})
-            history.append({"role": "assistant", "content": f"Наложил текст: {caption}"})
-            session["chat_history"] = history
-            
-            return jsonify({"meme_url": meme_url, "caption": caption, "meme_id": meme_id})
-
-        # ==========================================
-        # 4. Просто генерация картинки (без наложения)
+        # СЦЕНАРИЙ 2: "Нарисуй..." (Просто картинка без текста)
         # ==========================================
         image_triggers = ["нарисуй", "сгенерируй картинку", "создай картинку", "картинку с"]
         if any(word in lower_text for word in image_triggers):
-            prompt = lower_text
+            prompt = user_text
             for word in image_triggers:
                 prompt = prompt.replace(word, "")
-            prompt = prompt.strip() or "забавный мем"
+            prompt = prompt.strip() or "забавная картинка"
             
             image_b64 = generate_image_gigachat(prompt)
             if image_b64:
@@ -662,7 +606,7 @@ def ai_chat():
             return jsonify({"answer": "Не удалось сгенерировать картинку."})
 
         # ==========================================
-        # 5. Обычный чат
+        # СЦЕНАРИЙ 1: Обычный текстовый чат
         # ==========================================
         messages = [{"role": "system", "content": "Ты — креативный помощник по мемам. Отвечай кратко, с юмором."}]
         for msg in history[-10:]:

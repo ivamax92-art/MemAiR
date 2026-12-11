@@ -175,7 +175,14 @@ document.addEventListener('DOMContentLoaded', () => {
             
             const avatar = document.createElement('div');
             avatar.className = 'message-avatar';
-            avatar.textContent = sender === 'ai' ? '🤖' : 'Я';
+            if (sender === 'ai') {
+                avatar.style.backgroundImage = "url('/static/images/ai_chat_bot.png')";
+                avatar.style.backgroundSize = "cover";
+                avatar.style.backgroundPosition = "center";
+                avatar.style.color = "transparent"; // Прячем текст
+            } else {
+                avatar.textContent = 'Я';
+            }
             
             const bubble = document.createElement('div');
             bubble.className = 'message-bubble';

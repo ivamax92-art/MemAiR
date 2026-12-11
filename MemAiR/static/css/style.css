@@ -55,9 +55,25 @@ button { cursor: pointer; border: none; background: none; font-family: inherit; 
 .logo-link { transition: 0.3s; }
 .logo-link:hover { transform: scale(1.05); filter: drop-shadow(0 0 12px rgba(253, 175, 9, 0.6)); }
 .logo-img { height: 80px; width: auto; object-fit: contain; }
-.nav-links { display: flex; gap: 32px; }
-.nav-links a { font-weight: 600; font-size: 18px; transition: 0.3s; }
-.nav-links a:hover, .nav-links a.active { color: var(--color-purple); text-shadow: 0 0 10px rgba(253, 175, 9, 0.8); transform: scale(1.05); }
+
+.nav-links { display: flex; gap: 32px; align-items: center; }
+
+/* --- СТИЛИ ДЛЯ КНОПКИ AI-ФУНКЦИОНАЛА --- */
+.btn-ai-img { 
+    display: flex; 
+    align-items: center; 
+    transition: 0.3s; 
+}
+.btn-ai-img img { 
+    height: 70px; /* Высота картинки AI-функционала */
+    width: auto; 
+    object-fit: contain; 
+}
+.btn-ai-img:hover { 
+    transform: translateY(-2px) scale(1.03); 
+    filter: drop-shadow(0 0 12px rgba(253, 175, 9, 0.6)); 
+}
+/* --------------------------------------- */
 
 .header-right { display: flex; align-items: center; gap: 20px; }
 .btn-create-img { transition: 0.3s; }
@@ -76,7 +92,13 @@ button { cursor: pointer; border: none; background: none; font-family: inherit; 
 /* Контейнеры */
 .main-container { max-width: 1200px; margin: 40px auto; padding: 0 24px; }
 .page-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 32px; }
-.page-title-img { height: 78px; }
+.page-title-img { 
+    height: 78px; 
+    width: auto; 
+    max-width: 100%;
+    object-fit: contain;
+    display: block;
+}
 
 /* =========================================
    3. ЛЕНТА МЕМОВ (FEED)
@@ -131,20 +153,19 @@ button { cursor: pointer; border: none; background: none; font-family: inherit; 
     box-shadow: 0 8px 32px rgba(0,0,0,0.1); 
     border: 1px solid rgba(228,98,251,0.2); 
     
-    /* ВОТ ГЛАВНЫЙ СЕКРЕТ: CSS GRID */
+    /* CSS GRID: 1fr - сообщения, auto - инпут */
     display: grid;
-    grid-template-rows: 1fr auto; /* 1fr - сообщения (растягиваются), auto - инпут (по размеру) */
+    grid-template-rows: 1fr auto; 
     height: 100%;
     overflow: hidden;
 }
 
 .chat-messages { 
     padding: 24px; 
-    overflow-y: auto; /* Скролл только здесь */
+    overflow-y: auto; 
     display: flex; 
     flex-direction: column; 
     gap: 16px; 
-    /* Убираем flex: 1, Grid сам распределит место */
 }
 
 /* Ограничиваем картинки, чтобы они не раздували контейнер */
@@ -161,10 +182,10 @@ button { cursor: pointer; border: none; background: none; font-family: inherit; 
 }
 
 .chat-image:hover {
-    transform: scale(1.02); /* Легкое увеличение при наведении */
+    transform: scale(1.02); 
 }
 
-/* Оформление сообщений (оставляем как было) */
+/* Оформление сообщений */
 .message-bubble { padding: 16px 20px; border-radius: var(--radius-lg); font-size: 15px; line-height: 1.5; position: relative; white-space: normal; word-break: break-word; }
 .message { display: flex; gap: 16px; max-width: 85%; }
 .message.ai { align-self: flex-start; }
@@ -175,7 +196,7 @@ button { cursor: pointer; border: none; background: none; font-family: inherit; 
 .message.ai .message-bubble { background: #F4F5F7; color: var(--text-main); border-top-left-radius: 4px; }
 .message.user .message-bubble { background: linear-gradient(135deg, var(--color-purple), #d45bf0); color: white; border-top-right-radius: 4px; box-shadow: 0 4px 12px rgba(228,98,251,0.3); }
 
-/* Поле ввода (оставляем как было, Grid сам прижмет его вниз) */
+/* Поле ввода */
 .chat-input-area { padding: 16px 24px; background: white; border-top: 1px solid var(--border-color); display: flex; align-items: flex-end; gap: 12px; }
 .btn-attach { width: 48px; height: 48px; border-radius: var(--radius-md); background: #F4F5F7; display: flex; align-items: center; justify-content: center; color: var(--text-muted); cursor: pointer; border: none; transition: 0.2s; flex-shrink: 0; }
 .btn-attach:hover { background: #FCE6FF; color: var(--color-purple); }
