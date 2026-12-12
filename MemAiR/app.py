@@ -48,6 +48,7 @@ def _meme_card(meme, likes=0, dislikes=0, my_vote=0):
         "id": meme.id,
         "title": meme.title or "Без названия",
         "author": meme.author.display_name if meme.author else "",
+        "author_avatar": meme.author.avatar if meme.author else None,  # <-- ДОБАВИЛИ ЭТО
         "status": meme.status,
         "score": meme.ai_score if meme.ai_score is not None else 0,
         "likes": likes,

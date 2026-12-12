@@ -16,12 +16,16 @@
     <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 30px;">
         <div>
             <div style="background: rgba(255,255,255,0.9); backdrop-filter: blur(10px); border-radius: var(--radius-lg); padding: 30px; box-shadow: var(--shadow-sm); text-align: center;">
-                <div style="width: 120px; height: 120px; border-radius: 50%; background: #FCE6FF; border: 3px solid var(--color-purple); display: flex; align-items: center; justify-content: center; font-size: 48px; color: var(--color-purple); font-weight: 800; margin: 0 auto 20px; background-size: cover; background-position: center;" {% if user.avatar %}style="background-image: url('{{ user.avatar }}'); color: transparent;"{% endif %}>
+                
+                <!-- Аватарка -->
+                <div class="profile-avatar" {% if user.avatar %}style="background-image: url('{{ user.avatar }}');"{% endif %}>
                     {% if not user.avatar %}{{ user.name[0]|upper }}{% endif %}
                 </div>
+                
                 <h2>{{ user.name }}</h2>
                 <p style="color: var(--text-muted); margin-bottom: 20px;">{{ email }}</p>
                 
+                <!-- Достижения -->
                 <div style="margin-top: 30px; text-align: left;">
                     <h3 style="font-size: 18px; margin-bottom: 6px;">Достижения</h3>
                     <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 15px;">Сохранённых мемов: {{ meme_count }}</p>
@@ -51,6 +55,7 @@
         </div>
 
         <div>
+            <!-- Настройки -->
             <div style="background: rgba(255,255,255,0.9); backdrop-filter: blur(10px); border-radius: var(--radius-lg); padding: 30px; box-shadow: var(--shadow-sm); margin-bottom: 30px;">
                 <h3 style="font-size: 22px; margin-bottom: 20px;">Настройки профиля</h3>
                 <form method="POST" enctype="multipart/form-data">
@@ -66,6 +71,7 @@
                 </form>
             </div>
 
+            <!-- Проекты -->
             <div style="background: rgba(255,255,255,0.9); backdrop-filter: blur(10px); border-radius: var(--radius-lg); padding: 30px; box-shadow: var(--shadow-sm);">
                 <h3 style="font-size: 22px; margin-bottom: 15px;">Мои мемы и проекты</h3>
                 <p style="color: var(--text-muted); margin-bottom: 15px;">У вас {{ my_projects|length }} сохраненных проектов.</p>

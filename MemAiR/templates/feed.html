@@ -21,13 +21,17 @@
                 <div class="ai-badge medium">😐 {{ p.score }}/100</div>
             {% endif %}
             
-            <!-- Заменили onclick на data-src -->
             <div class="meme-image-wrapper" data-src="{{ p.image_url }}">
                 <img src="{{ p.image_url }}" alt="{{ p.title }}" class="meme-image">
             </div>
             
             <div class="meme-author">
-                <div class="author-avatar-sm"></div>
+                <!-- Теперь p.author_avatar УЖЕ содержит /static/... -->
+                {% if p.author_avatar %}
+                    <div class="author-avatar-sm" style="background-image: url('{{ p.author_avatar }}'); background-size: cover; background-position: center; border: none;"></div>
+                {% else %}
+                    <div class="author-avatar-sm">{{ p.author[0]|upper }}</div>
+                {% endif %}
                 <span class="author-name">{{ p.author }}</span>
             </div>
             
@@ -51,7 +55,7 @@
     </div>
 </main>
 
-<!-- Модальное окно -->
+<!-- Модальное окно (Лайтбокс) -->
 <div id="memeLightbox" class="lightbox">
     <span class="close-btn">&times;</span>
     <img class="lightbox-content" id="lightboxImg" src="" alt="Просмотр мема">
