@@ -17,7 +17,7 @@ import database
 from blueprints import register_blueprints, validation_errors
 from config import Config
 from database import SessionLocal
-from schemas import PasswordResetConfirmIn, RegisterIn, UserUpdateIn, MemeIn
+from schemas import PasswordResetConfirmIn, RegisterIn, UserUpdateIn, MemeIn, LayerIn
 from services import (
     ServiceError,
     achievement_service,
@@ -48,7 +48,7 @@ def _meme_card(meme, likes=0, dislikes=0, my_vote=0):
         "id": meme.id,
         "title": meme.title or "Без названия",
         "author": meme.author.display_name if meme.author else "",
-        "author_avatar": meme.author.avatar if meme.author else None,  # <-- ДОБАВИЛИ ЭТО
+        "author_avatar": meme.author.avatar if meme.author else None,
         "status": meme.status,
         "score": meme.ai_score if meme.ai_score is not None else 0,
         "likes": likes,
@@ -255,7 +255,7 @@ def profile():
     try:
         achievement_service.award_if_needed(db, user)
         badges, meme_count = achievement_service.profile_badges(db, user)
-        view_user = {"name": user.display_name, "avatar": user.avatar}
+        view_user = user
         my_projects = content_service.list_my_memes(db, user)
     finally:
         SessionLocal.remove()
@@ -307,6 +307,7 @@ def delete_project(project_id):
     finally:
         SessionLocal.remove()
     return redirect(url_for("projects"))
+
 
 @app.route("/projects/<uuid:project_id>/rate", methods=["POST"])
 @login_required
@@ -394,7 +395,6 @@ def generate_image_gigachat(prompt_text):
         response = giga.chat(payload)
         answer_text = response.choices[0].message.content or ""
 
-        # 1. Проверяем attachments (новый формат)
         attachments = getattr(response.choices[0].message, "attachments", None)
         if attachments:
             try:
@@ -406,12 +406,10 @@ def generate_image_gigachat(prompt_text):
             except Exception as e:
                 print(f"attachments get_image error: {e}")
 
-        # 2. Проверяем markdown или теги img
         found = _image_from_response(giga, answer_text)
         if found:
             return found
 
-        # 3. Если ничего не нашли — выводим ответ в консоль для отладки
         print(f"ОТВЕТ БЕЗ КАРТИНКИ: {answer_text}")
         return None
     except Exception as e:
@@ -433,10 +431,10 @@ def _load_font(size: int):
                 continue
     return ImageFont.load_default()
 
+
 def rate_meme_with_gigachat(image_path):
     """Отправляет картинку в GigaChat и просит оценить её по 5 критериям."""
     try:
-        # Читаем файл с диска
         full_path = os.path.join(Config.STATIC_FOLDER, image_path)
         if not os.path.exists(full_path):
             print(f"Файл не найден: {full_path}")
@@ -487,14 +485,12 @@ def rate_meme_with_gigachat(image_path):
         response = giga.chat(payload)
         answer = (response.choices[0].message.content or "").strip()
         
-        # Очищаем ответ от markdown
         answer = answer.replace("```json", "").replace("```", "").strip()
         
         print(f"СЫРОЙ ОТВЕТ GIGACHAT: {answer}")
 
         scores = json.loads(answer)
         
-        # Считаем среднее и округляем
         total = sum(scores.values()) / len(scores)
         final_score = round(total)
         
@@ -545,7 +541,6 @@ def overlay_text_on_image(image_base64, text, user_id):
         spacing=6, align="center",
     )
 
-    # СОХРАНЯЕМ В ПАПКУ ПОЛЬЗОВАТЕЛЯ (memes/<user_id>/)
     rel_dir = f"{Config.UPLOAD_SUBDIR}/memes/{user_id.hex}"
     abs_dir = os.path.join(Config.STATIC_FOLDER, *rel_dir.split("/"))
     os.makedirs(abs_dir, exist_ok=True)
@@ -555,6 +550,24 @@ def overlay_text_on_image(image_base64, text, user_id):
     img.save(filepath, "JPEG", quality=90)
 
     return f"{rel_dir}/{filename}"
+
+
+def create_meme_with_background(db, user, rel_path, caption, width, height):
+    """Создает мем и слой с фоном для редактора."""
+    meme_data = MemeIn(title=caption[:50] or "Мем из чата", image_path=rel_path, canvas_width=width, canvas_height=height)
+    meme = content_service.create_meme(db, user, meme_data)
+    
+    # Создаем слой с фоном
+    bg_layer = LayerIn(
+        name="Фон",
+        layer_type="image",
+        z_index=0,
+        content={"is_background": True, "src": rel_path, "width": width, "height": height},
+        opacity=1.0,
+        visible=True
+    )
+    content_service.add_layer(db, meme, user, bg_layer)
+    return meme
 
 
 @app.route("/api/ai/chat", methods=["POST"])
@@ -589,7 +602,6 @@ def ai_chat():
             uploaded_file = giga.upload_file(("uploaded_image.jpg", image_bytes))
             history.append({"role": "user", "content": user_text, "file_id": uploaded_file.id_})
 
-            # Строгий промпт для подписи
             caption_prompt = (
                 "Придумай короткую смешную подпись к этой картинке для мема. "
                 "Ответь ТОЛЬКО текстом подписи (до 10 слов). Без кавычек, без описания картинки, без слова 'Подпись:'."
@@ -606,7 +618,6 @@ def ai_chat():
             response = giga.chat(payload)
             caption = (response.choices[0].message.content or "").strip()
             
-            # Очистка от лишних символов
             caption = caption.replace('"', '').replace('«', '').replace('»', '')
             if caption.lower().startswith("подпись:"):
                 caption = caption[8:].strip()
@@ -628,8 +639,7 @@ def ai_chat():
                     from PIL import Image as PILImage
                     with PILImage.open(img_full_path) as im:
                         w, h = im.size
-                    meme_data = MemeIn(title=caption[:50] or "Мем из чата", image_path=rel_path, canvas_width=w, canvas_height=h)
-                    meme = content_service.create_meme(db, user, meme_data)
+                    meme = create_meme_with_background(db, user, rel_path, caption, w, h)
                     meme_id = str(meme.id)
                 except Exception as e:
                     print(f"ОШИБКА СОЗДАНИЯ ПРОЕКТА: {e}")
@@ -643,7 +653,6 @@ def ai_chat():
                 session["chat_history"] = history
                 return jsonify({"meme_url": meme_url, "caption": caption, "meme_id": meme_id})
 
-            # Если просят просто описать/придумать подпись
             history.append({"role": "assistant", "content": caption})
             session["chat_history"] = history
             return jsonify({"answer": caption})
@@ -654,12 +663,10 @@ def ai_chat():
         if "создай мем" in lower_text or "сгенерируй мем" in lower_text:
             prompt_for_bg = user_text.replace("создай мем", "").replace("сгенерируй мем", "").strip() or "забавный мем"
             
-            # Генерируем фон
             image_b64 = generate_image_gigachat(prompt_for_bg)
             if not image_b64:
                 return jsonify({"answer": "Не удалось нарисовать фон. Попробуйте ещё раз или измените запрос."})
 
-            # Придумываем подпись
             response = giga.chat({
                 "messages": [
                     {"role": "system", "content": "Ты — генератор коротких мемных подписей. Отвечай ТОЛЬКО текстом подписи (до 10 слов). Без кавычек."},
@@ -669,7 +676,6 @@ def ai_chat():
             caption = (response.choices[0].message.content or "").strip()
             caption = caption.replace('"', '').replace('«', '').replace('»', '')
 
-            # Накладываем и сохраняем
             rel_path = overlay_text_on_image(image_b64, caption, user.id)
             
             meme_id = None
@@ -679,8 +685,7 @@ def ai_chat():
                 from PIL import Image as PILImage
                 with PILImage.open(img_full_path) as im:
                     w, h = im.size
-                meme_data = MemeIn(title=caption[:50] or "Мем из чата", image_path=rel_path, canvas_width=w, canvas_height=h)
-                meme = content_service.create_meme(db, user, meme_data)
+                meme = create_meme_with_background(db, user, rel_path, caption, w, h)
                 meme_id = str(meme.id)
             except Exception as e:
                 print(f"ОШИБКА СОЗДАНИЯ ПРОЕКТА: {e}")
@@ -732,6 +737,7 @@ def ai_chat():
         print(f"ОШИБКА GIGACHAT: {e}")
         traceback.print_exc()
         return jsonify({"error": f"Ошибка GigaChat: {str(e)}"}), 500
+
 
 # ==========================================
 # СТИКЕРЫ

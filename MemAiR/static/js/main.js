@@ -175,13 +175,23 @@ document.addEventListener('DOMContentLoaded', () => {
             
             const avatar = document.createElement('div');
             avatar.className = 'message-avatar';
+            
             if (sender === 'ai') {
                 avatar.style.backgroundImage = "url('/static/images/ai_chat_bot.png')";
                 avatar.style.backgroundSize = "cover";
                 avatar.style.backgroundPosition = "center";
-                avatar.style.color = "transparent"; // Прячем текст
+                avatar.style.color = "transparent";
             } else {
-                avatar.textContent = 'Я';
+                // Сообщение пользователя
+                if (window.CURRENT_USER_AVATAR) {
+                    avatar.style.backgroundImage = `url('${window.CURRENT_USER_AVATAR}')`;
+                    avatar.style.backgroundSize = 'cover';
+                    avatar.style.backgroundPosition = 'center';
+                    avatar.style.color = 'transparent';
+                    avatar.textContent = '';
+                } else {
+                    avatar.textContent = 'Я';
+                }
             }
             
             const bubble = document.createElement('div');

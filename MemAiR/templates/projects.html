@@ -23,9 +23,10 @@
                 {{ {'published': 'Опубликовано', 'saved': 'Сохранён', 'on_moderation': 'На проверке', 'rejected': 'Отклонён'}.get(p.status, 'Черновик') }}
             </span>
             
-            <div class="meme-image-wrapper">
+            <div class="meme-image-wrapper" data-src="{{ p.image_url }}" style="cursor: pointer;">
                 {% if p.image_url %}<img src="{{ p.image_url }}" alt="{{ p.title }}" class="meme-image">{% endif %}
             </div>
+            
             <div style="padding: 16px; display: flex; flex-direction: column; gap: 15px;">
                 <h3>{{ p.title }}</h3>
                 
@@ -40,12 +41,10 @@
 
                     <!-- ЛОГИКА КНОПКИ ОЦЕНКИ -->
                     {% if p.score > 0 %}
-                        <!-- Если оценка есть, показываем плашку -->
                         <div style="padding: 8px 16px; border-radius: var(--radius-md); font-weight: 700; font-size: 14px; background: rgba(255, 193, 7, 0.15); color: #D97706; display: flex; align-items: center; gap: 6px;">
                             ⭐ Оценка: {{ p.score }}/100
                         </div>
                     {% else %}
-                        <!-- Если оценки нет, показываем кнопку -->
                         <form method="POST" action="{{ url_for('rate_project', project_id=p.id) }}" style="margin: 0;" onsubmit="let btn = this.querySelector('button'); btn.innerText='Оценка...'; btn.disabled=true; btn.style.opacity='0.7';">
                             <button type="submit" style="padding: 8px 16px; border-radius: var(--radius-md); font-weight: 600; font-size: 14px; background: linear-gradient(135deg, var(--color-orange), #f59e0b); color: #4A2C00; border: none; cursor: pointer;">
                                 ⭐ Оценить мем
@@ -53,6 +52,14 @@
                         </form>
                     {% endif %}
                     <!-- ---------------------- -->
+
+                    <!-- КНОПКА СКАЧИВАНИЯ PNG -->
+                    {% if p.image_url %}
+                    <a href="{{ p.image_url }}" download="meme_{{ p.id }}.png" style="padding: 8px 16px; border-radius: var(--radius-md); font-weight: 600; font-size: 14px; background: linear-gradient(135deg, #fdaf09, #f59e0b); color: #4A2C00; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
+                        ⬇️ Скачать PNG
+                    </a>
+                    {% endif %}
+                    <!-- --------------------- -->
 
                     <form method="POST" action="{{ url_for('delete_project', project_id=p.id) }}" style="margin: 0 0 0 auto;" onsubmit="return confirm('Удалить проект?');">
                         <button type="submit" style="padding: 8px 16px; border-radius: var(--radius-md); font-weight: 600; font-size: 14px; background: rgba(255, 71, 87, 0.1); color: var(--danger-color); border: none; cursor: pointer;">🗑</button>

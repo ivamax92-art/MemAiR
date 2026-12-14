@@ -47,4 +47,9 @@
         
     </div>
 </div>
+
+<!-- Передаем аватар пользователя в JS -->
+<script>
+    window.CURRENT_USER_AVATAR = {{ (user.avatar if user and user.avatar else None)|tojson }};
+</script>
 {% endblock %}
