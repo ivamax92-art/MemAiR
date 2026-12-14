@@ -2,9 +2,9 @@
 {% block title %}Профиль — MemAiR{% endblock %}
 
 {% block content %}
-<main class="main-container">
-    <div class="page-header">
-        <h1 style="font-size: 32px; font-weight: 800;">Мой профиль</h1>
+<main class="main-container" style="margin-top: 16px; padding-top: 0;">
+    <div class="page-header" style="margin-bottom: 16px; align-items: center;">
+        <img src="{{ url_for('static', filename='images/moi_profil.png') }}" alt="Мой профиль" style="height: 100px; width: auto; object-fit: contain;">
     </div>
 
     {% with messages = get_flashed_messages() %}

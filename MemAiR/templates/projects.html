@@ -4,7 +4,7 @@
 {% block content %}
 <main class="main-container">
     <div class="page-header">
-        <h1 style="font-size: 32px; font-weight: 800;">Мои проекты</h1>
+        <img src="{{ url_for('static', filename='images/moi_proekty.png') }}" alt="Мои проекты" style="height: 70px; width: auto; object-fit: contain;">
         <a href="{{ url_for('editor') }}" style="background: var(--color-purple); color: white; padding: 10px 20px; border-radius: 12px; font-weight: 600; text-decoration: none;">+ Создать новый</a>
     </div>
 
