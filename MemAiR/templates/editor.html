@@ -7,7 +7,7 @@
     .panel { background: #fff; border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); display: flex; flex-direction: column; border: 1px solid var(--border-color); }
     
     .toolbar-left { width: 72px; align-items: center; padding: 16px 0; gap: 8px; flex-shrink: 0; z-index: 10; }
-    .tool-btn { width: 48px; height: 48px; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; color: var(--text-muted); transition: all 0.2s; cursor: pointer; background: transparent; border: none; }
+    .tool-btn { width: 48px; height: 48px; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; color: var(--text-muted); transition: all 0.2s; cursor: pointer; background: transparent; border: none; font-size: 18px; }
     .tool-btn:hover { background: #FCE6FF; color: var(--color-purple); }
     .tool-btn.active { background: var(--color-purple); color: #fff; box-shadow: 0 4px 12px rgba(228, 98, 251, 0.4); }
     .divider-h { width: 32px; height: 1px; background: var(--border-color); margin: 8px 0; }
@@ -30,8 +30,8 @@
     #memeCanvas.drawing { 
         cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>') 2 22, crosshair; 
     }
+    #memeCanvas.crosshair { cursor: crosshair; }
 
-    /* Маркер для обрезки холста */
     .resize-handle { position: absolute; right: -10px; bottom: -10px; width: 20px; height: 20px; background: var(--color-purple); border-radius: 50%; cursor: nwse-resize; z-index: 30; box-shadow: 0 2px 6px rgba(0,0,0,0.3); border: 2px solid #fff;}
     
     .panel-right { width: 340px; flex-shrink: 0; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
@@ -56,6 +56,11 @@
 
     .editor-save-bar { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
     .editor-save-status { font-size: 14px; font-weight: 600; min-width: 120px; }
+
+    .btn-primary-custom { padding: 12px 28px; font-size: 15px; border-radius: 12px; background: var(--color-purple); color: #fff; font-weight: 700; border: none; cursor: pointer; text-decoration: none; display: inline-block; }
+    .btn-primary-custom:hover { background: var(--color-purple-hover); }
+    .btn-save-status-err { color: var(--danger-color); }
+    .btn-save-status-ok { color: #0E9F6E; }
     
     .sticker-panel { position: absolute; top: 80px; left: 100px; background: #fff; border-radius: var(--radius-md); box-shadow: 0 10px 30px rgba(0,0,0,0.2); padding: 16px; display: none; z-index: 20; width: 360px; max-height: 400px; overflow-y: auto; }
     .sticker-panel.active { display: block; }
@@ -72,54 +77,74 @@
 
     .btn-download { padding: 12px 32px; font-size: 16px; border-radius: 12px; background: linear-gradient(135deg, #fdaf09, #f59e0b); color: #4A2C00; font-weight: 800; border: none; cursor: pointer; box-shadow: 0 4px 15px rgba(253, 175, 9, 0.4); transition: 0.2s; display: flex; align-items: center; gap: 8px; }
     .btn-download:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(253, 175, 9, 0.6); }
+    .btn-new-layer { width: 100%; margin-bottom: 10px; padding: 8px; border-radius: 8px; border: 1px dashed var(--color-purple); background: #FCE6FF; color: var(--color-purple); font-weight: 600; cursor: pointer; }
+    .tool-btn-emoji { font-size: 20px; }
+    .tool-btn-small { font-size: 10px; }
+    .flex-center-col { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+    .sticker-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .sticker-head-title { font-weight: 700; }
+    .template-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+    .template-head-title { font-weight: 700; white-space: nowrap; }
+    .template-search { flex: 1; min-width: 120px; padding: 6px 10px; }
+    .empty-pad { padding: 8px 0; }
+    .title-bar { display: flex; justify-content: center; align-items: center; padding-bottom: 10px; }
+    .props-hint { color: var(--text-muted); font-size: 14px; }
+    .layers-empty { color: var(--text-muted); font-size: 14px; text-align: center; padding: 20px 0; }
 </style>
 
-<div class="editor-layout">
+<div class="editor-layout" id="editorRoot" data-meme-id="{{ meme_id or '' }}" data-user-id="{{ user.id if user else '' }}" data-auth="{{ 'true' if user else 'false' }}">
     
     <!-- ЛЕВАЯ ПАНЕЛЬ -->
     <div class="panel toolbar-left">
-        <button class="tool-btn" onclick="document.getElementById('bgUpload').click()" title="Загрузить фон">
+        <button class="tool-btn" id="btnUploadBg" title="Загрузить фон">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
         </button>
-        <input type="file" id="bgUpload" accept="image/*" style="display: none;" onchange="loadBackground(event)">
+        <input type="file" id="bgUpload" accept="image/*" style="display: none;">
 
-        <button class="tool-btn" onclick="toggleTemplatePanel()" title="Шаблоны" style="font-size: 20px;">🗂</button>
+        <button class="tool-btn tool-btn-emoji" id="btnTemplates" title="Шаблоны">🗂</button>
 
-        <button class="tool-btn active" id="toolSelect" onclick="setTool('select')" title="Выделение">
+        <button class="tool-btn active" id="toolSelect" data-tool="select" title="Выделение">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg>
         </button>
         
-        <button class="tool-btn" id="toolText" onclick="addText()" title="Добавить текст">
+        <button class="tool-btn" id="toolText" title="Добавить текст">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
         </button>
         
-        <button class="tool-btn" id="toolSticker" onclick="toggleStickerPanel()" title="Стикеры">
+        <button class="tool-btn" id="toolSticker" title="Стикеры">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
         </button>
         
-        <button class="tool-btn" id="toolBrush" onclick="setTool('brush')" title="Кисть">
+        <button class="tool-btn" id="toolBrush" data-tool="brush" title="Кисть">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
         </button>
-        <input type="color" id="brushColorPicker" value="#000000" style="display: none;" onchange="state.brushColor = this.value">
+
+        <!-- Фигуры -->
+        <button class="tool-btn" id="toolLine" data-tool="line" title="Линия">╱</button>
+        <button class="tool-btn" id="toolRect" data-tool="rect" title="Прямоугольник">▭</button>
+        <button class="tool-btn" id="toolCircle" data-tool="circle" title="Круг">◯</button>
+
+        <input type="color" id="brushColorPicker" value="#000000" style="display: none;">
+        <input type="color" id="shapeColorPicker" value="#e462fb" style="display: none;">
 
         <div class="divider-h"></div>
         
-        <button class="tool-btn" onclick="zoomCanvas(1.2)" title="Приблизить">➕</button>
-        <button class="tool-btn" onclick="zoomCanvas(0.8)" title="Отдалить">➖</button>
-        <button class="tool-btn" onclick="zoomCanvas(1)" title="Сбросить масштаб" style="font-size: 10px;">1:1</button>
+        <button class="tool-btn" id="btnZoomIn" title="Приблизить">➕</button>
+        <button class="tool-btn" id="btnZoomOut" title="Отдалить">➖</button>
+        <button class="tool-btn tool-btn-small" id="btnZoomReset" title="Сбросить масштаб">1:1</button>
 
         <div class="divider-h"></div>
         
-        <button class="tool-btn" onclick="undo()" title="Отменить (Ctrl+Z)">
+        <button class="tool-btn" id="btnUndo" title="Отменить (Ctrl+Z)">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
         </button>
-        <button class="tool-btn" onclick="redo()" title="Повторить (Ctrl+Y)">
+        <button class="tool-btn" id="btnRedo" title="Повторить (Ctrl+Y)">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 14 20 9 15 4"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>
         </button>
     </div>
 
     <!-- ЦЕНТРАЛЬНАЯ ЧАСТЬ -->
-    <div style="flex: 1; display: flex; flex-direction: column; overflow: hidden;">
+    <div class="flex-center-col">
         
         <div class="editor-top-bar">
             <input type="text" id="projectTitle" class="project-title-input" placeholder="Название проекта" maxlength="255">
@@ -128,14 +153,13 @@
         <div class="canvas-area" id="canvasArea">
             <div class="canvas-wrapper" id="canvasWrapper">
                 <canvas id="memeCanvas" width="600" height="600"></canvas>
-                <!-- Маркер для изменения размера холста -->
-                <div class="resize-handle" id="canvasResizer"></div>
+                <div class="resize-handle" id="canvasResizer" title="Изменить размер холста"></div>
             </div>
             
             <!-- Панель стикеров -->
             <div class="sticker-panel" id="stickerPanel">
-                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
-                    <div style="font-weight: 700;">Стикеры</div>
+                <div class="sticker-head">
+                    <div class="sticker-head-title">Стикеры</div>
                     {% if user %}
                     <button type="button" id="stickerUploadBtn" class="sticker-upload-btn">＋ Загрузить</button>
                     <input type="file" id="stickerFileInput" accept="image/png,image/jpeg" style="display: none;">
@@ -144,10 +168,10 @@
                 {% if user %}
                 <div class="sticker-section-title">Мои стикеры</div>
                 <div id="myStickerGrid" class="sticker-grid">
-                    <div class="empty-stickers" style="padding: 8px 0;">Пока нет своих стикеров</div>
+                    <div class="empty-stickers empty-pad">Пока нет своих стикеров</div>
                 </div>
                 {% else %}
-                <div class="empty-stickers" style="padding: 8px 0;">Войдите, чтобы добавлять свои стикеры.</div>
+                <div class="empty-stickers empty-pad">Войдите, чтобы добавлять свои стикеры.</div>
                 {% endif %}
                 <div class="sticker-section-title">Базовые</div>
                 <div id="stickerGrid" class="sticker-grid">
@@ -156,20 +180,20 @@
             </div>
 
             <!-- Панель шаблонов -->
-            <div class="sticker-panel" id="templatePanel" style="left: 160px; width: 460px;">
-                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap;">
-                    <div style="font-weight: 700; white-space: nowrap;">Шаблоны</div>
+            <div class="sticker-panel" id="templatePanel">
+                <div class="template-head">
+                    <div class="template-head-title">Шаблоны</div>
                     {% if user %}
                     <button type="button" id="templateUploadBtn" class="sticker-upload-btn">＋ Загрузить</button>
                     <button type="button" id="templateFromCanvasBtn" class="sticker-upload-btn">С холста</button>
                     <input type="file" id="templateFileInput" accept="image/png,image/jpeg" style="display: none;">
                     {% endif %}
-                    <input type="text" id="templateSearch" class="input-text" placeholder="Поиск..." style="flex: 1; min-width: 120px; padding: 6px 10px;">
+                    <input type="text" id="templateSearch" class="input-text template-search" placeholder="Поиск...">
                 </div>
                 {% if user %}
                 <div class="sticker-section-title">Мои шаблоны</div>
                 <div id="myTemplateGrid" class="sticker-grid">
-                    <div class="empty-stickers" style="padding: 8px 0;">Пока нет своих шаблонов</div>
+                    <div class="empty-stickers empty-pad">Пока нет своих шаблонов</div>
                 </div>
                 {% endif %}
                 <div class="sticker-section-title">Общие</div>
@@ -182,11 +206,11 @@
         <!-- Сохранение проекта и скачивание ПОД холстом -->
         <div class="editor-save-bar">
             {% if user %}
-                <button onclick="saveProject()" id="saveProjectBtn" class="btn btn-primary" style="padding: 12px 28px; font-size: 15px; border-radius: 12px; background: var(--color-purple); color: #fff; font-weight: 700;">Сохранить проект</button>
+                <button id="saveProjectBtn" class="btn-primary-custom">Сохранить проект</button>
             {% else %}
-                <a href="{{ url_for('login', next=(url_for('editor', meme_id=meme_id) if meme_id else url_for('editor'))) }}" class="btn btn-primary" style="padding: 12px 28px; font-size: 15px; border-radius: 12px; background: var(--color-purple); color: #fff; font-weight: 700; text-decoration: none;">Войти, чтобы сохранить</a>
+                <a href="{{ url_for('login', next=(url_for('editor', meme_id=meme_id) if meme_id else url_for('editor'))) }}" class="btn-primary-custom">Войти, чтобы сохранить</a>
             {% endif %}
-            <button onclick="downloadMeme()" class="btn-download">
+            <button id="downloadMemeBtn" class="btn-download">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                 Скачать PNG
             </button>
@@ -198,7 +222,7 @@
     <div class="panel-right">
         <div class="panel-section" id="propertiesPanel">
             <div class="section-title">Свойства</div>
-            <div id="propertiesContent" style="color: var(--text-muted); font-size: 14px;">
+            <div id="propertiesContent" class="props-hint">
                 Выберите объект на холсте или добавьте новый.
             </div>
         </div>
@@ -206,1014 +230,15 @@
         <div class="panel-section">
             <div class="section-title">
                 Слои
-                <span style="font-size: 12px; color: var(--text-muted);" id="layersCount">0</span>
+                <span id="layersCount" style="font-size: 12px; color: var(--text-muted);">0</span>
             </div>
-            <button onclick="startNewLayerForBrush()" style="width: 100%; margin-bottom: 10px; padding: 8px; border-radius: 8px; border: 1px dashed var(--color-purple); background: #FCE6FF; color: var(--color-purple); font-weight: 600; cursor: pointer;">＋ Новый слой (для кисти)</button>
+            <button id="newLayerBrushBtn" class="btn-new-layer">＋ Новый слой (для кисти)</button>
             <div id="layersList">
-                <div style="color: var(--text-muted); font-size: 14px; text-align: center; padding: 20px 0;">Пока пусто</div>
+                <div class="layers-empty">Пока пусто</div>
             </div>
         </div>
     </div>
 </div>
 
-<script>
-    const canvas = document.getElementById('memeCanvas');
-    const ctx = canvas.getContext('2d');
-    
-    const state = {
-        bgImage: null,
-        objects: [],
-        selectedId: null,
-        tool: 'select',
-        nextId: 1,
-        brushColor: '#000000',
-        brushSize: 5,
-        isDrawing: false,
-        currentPath: [],
-        activeBrushLayerId: null, // ID слоя, в котором сейчас рисуем
-        history: [],
-        historyIndex: -1,
-        maxHistory: 100,
-        isDragging: false,
-        dragOffsetX: 0,
-        dragOffsetY: 0,
-        stickerImages: {},
-        memeId: null,
-        memeStatus: null,
-        bgFile: null,
-        bgUrl: null,
-        isResizing: false,
-        resizeHandle: null, 
-        startSize: 0,
-        startAngle: 0,
-        startX: 0,
-        startY: 0,
-        // Для обрезки холста
-        isCanvasResizing: false,
-        startCanvasW: 0,
-        startCanvasH: 0
-    };
-    
-    const INITIAL_MEME_ID = {{ (meme_id or '')|tojson }};
-    const IS_AUTHENTICATED = {{ 'true' if user else 'false' }};
-    const CURRENT_USER_ID = {{ (user.id|string if user else '')|tojson }};
-
-    window.onload = async function() {
-        if (INITIAL_MEME_ID) {
-            try { await loadProject(INITIAL_MEME_ID); } 
-            catch (e) { render(); saveHistory(); setSaveStatus('Не удалось загрузить проект: ' + (e.message || e), true); }
-        } else {
-            render(); saveHistory();
-        }
-        await loadStickers();
-
-        // Обработчики загрузки стикеров
-        const stickerUploadBtn = document.getElementById('stickerUploadBtn');
-        const stickerFileInput = document.getElementById('stickerFileInput');
-        if (stickerUploadBtn && stickerFileInput) {
-            stickerUploadBtn.addEventListener('click', () => stickerFileInput.click());
-            stickerFileInput.addEventListener('change', async (e) => {
-                const file = e.target.files && e.target.files[0];
-                if (file) await uploadStickerFile(file);
-                e.target.value = '';
-            });
-        }
-
-        // Обработчики шаблонов
-        const templateSearch = document.getElementById('templateSearch');
-        if (templateSearch) {
-            let templateSearchTimer = null;
-            templateSearch.addEventListener('input', () => {
-                clearTimeout(templateSearchTimer);
-                templateSearchTimer = setTimeout(() => loadTemplates(templateSearch.value.trim()), 300);
-            });
-        }
-        const templateUploadBtn = document.getElementById('templateUploadBtn');
-        const templateFileInput = document.getElementById('templateFileInput');
-        if (templateUploadBtn && templateFileInput) {
-            templateUploadBtn.addEventListener('click', () => templateFileInput.click());
-            templateFileInput.addEventListener('change', async (e) => {
-                const file = e.target.files && e.target.files[0];
-                if (file) await uploadTemplateFile(file);
-                e.target.value = '';
-            });
-        }
-        const templateFromCanvasBtn = document.getElementById('templateFromCanvasBtn');
-        if (templateFromCanvasBtn) templateFromCanvasBtn.addEventListener('click', () => saveCanvasAsTemplate());
-
-        // Обработчик маркера обрезки холста
-        const resizer = document.getElementById('canvasResizer');
-        resizer.addEventListener('mousedown', (e) => {
-            e.preventDefault();
-            state.isCanvasResizing = true;
-            state.startCanvasW = canvas.width;
-            state.startCanvasH = canvas.height;
-            state.startX = e.clientX;
-            state.startY = e.clientY;
-        });
-
-        document.addEventListener('mousemove', (e) => {
-            if (state.isCanvasResizing) {
-                const dx = e.clientX - state.startX;
-                const dy = e.clientY - state.startY;
-                // Учитываем масштаб
-                const scale = canvas.getBoundingClientRect().width / canvas.width;
-                let newW = Math.max(100, state.startCanvasW + dx / scale);
-                let newH = Math.max(100, state.startCanvasH + dy / scale);
-                canvas.width = Math.round(newW);
-                canvas.height = Math.round(newH);
-                render();
-            }
-        });
-
-        document.addEventListener('mouseup', () => {
-            if (state.isCanvasResizing) {
-                state.isCanvasResizing = false;
-                saveHistory();
-            }
-        });
-
-        // Мышь
-        canvas.addEventListener('mousedown', onMouseDown);
-        canvas.addEventListener('mousemove', onMouseMove);
-        canvas.addEventListener('mouseup', onMouseUp);
-        canvas.addEventListener('mouseleave', onMouseUp);
-        
-        // Горячие клавиши
-        document.addEventListener('keydown', (e) => {
-            if (e.ctrlKey && e.key === 'z') { e.preventDefault(); undo(); }
-            if (e.ctrlKey && e.key === 'y') { e.preventDefault(); redo(); }
-            if (e.key === 'Delete' && state.selectedId) { deleteSelected(); }
-            
-            if (state.selectedId && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
-                e.preventDefault();
-                const obj = state.objects.find(o => o.id === state.selectedId);
-                if (obj) {
-                    const step = e.shiftKey ? 10 : 1;
-                    if (e.key === 'ArrowUp') obj.y -= step;
-                    if (e.key === 'ArrowDown') obj.y += step;
-                    if (e.key === 'ArrowLeft') obj.x -= step;
-                    if (e.key === 'ArrowRight') obj.x += step;
-                    render();
-                    saveHistory(); 
-                }
-            }
-        });
-    };
-
-    // ==========================================
-    // КИСТЬ И СЛОИ (Объединение штрихов)
-    // ==========================================
-    function startNewLayerForBrush() {
-        state.activeBrushLayerId = null; // Сбрасываем текущий слой, следующий штрих создаст новый
-        setTool('brush');
-    }
-
-    // ==========================================
-    // СТИКЕРЫ И ШАБЛОНЫ (Загрузка)
-    // ==========================================
-    function makeStickerItem(url, id) {
-        const div = document.createElement('div');
-        div.className = 'sticker-item';
-        const img = document.createElement('img');
-        img.src = url;
-        div.appendChild(img);
-        div.onclick = () => addSticker(url);
-        if (id) {
-            const del = document.createElement('button');
-            del.type = 'button'; del.className = 'sticker-del'; del.textContent = '×'; del.title = 'Удалить стикер';
-            del.onclick = (e) => { e.stopPropagation(); deleteSticker(id); };
-            div.appendChild(del);
-        }
-        return div;
-    }
-
-    async function loadStickers() {
-        const grid = document.getElementById('stickerGrid');
-        const myGrid = document.getElementById('myStickerGrid');
-        try {
-            const resp = await fetch('/api/stickers');
-            const data = await resp.json();
-            const base = (data && data.global) || [];
-            const mine = (data && data.mine) || [];
-
-            if (base.length === 0) grid.innerHTML = '<div class="empty-stickers">Базовых стикеров нет.</div>';
-            else { grid.innerHTML = ''; base.forEach(url => grid.appendChild(makeStickerItem(url, null))); }
-
-            if (myGrid) {
-                if (mine.length === 0) myGrid.innerHTML = '<div class="empty-stickers" style="padding: 8px 0;">Пока нет своих стикеров</div>';
-                else { myGrid.innerHTML = ''; mine.forEach(item => myGrid.appendChild(makeStickerItem(item.url, item.id))); }
-            }
-        } catch (e) { grid.innerHTML = '<div class="empty-stickers">Ошибка загрузки</div>'; }
-    }
-
-    async function uploadStickerFile(file) {
-        const form = new FormData(); form.append('file', file);
-        try {
-            const resp = await fetch('/api/stickers', { method: 'POST', body: form });
-            const data = await resp.json().catch(() => ({}));
-            if (!resp.ok) { alert(data.error || 'Не удалось загрузить стикер'); return; }
-            await loadStickers();
-        } catch (e) { alert('Ошибка загрузки стикера'); }
-    }
-
-    async function deleteSticker(id) {
-        if (!confirm('Удалить стикер из библиотеки?')) return;
-        try {
-            const resp = await fetch('/api/stickers/' + encodeURIComponent(id), { method: 'DELETE' });
-            if (!resp.ok && resp.status !== 204) { alert('Не удалось удалить'); return; }
-            await loadStickers();
-        } catch (e) { alert('Ошибка удаления стикера'); }
-    }
-
-    function toggleTemplatePanel() {
-        // Закрываем панель стикеров при открытии шаблонов
-        document.getElementById('stickerPanel').classList.remove('active');
-        const panel = document.getElementById('templatePanel');
-        const active = panel.classList.toggle('active');
-        if (active) loadTemplates();
-    }
-
-    function makeTemplateItem(t) {
-        const div = document.createElement('div'); div.className = 'sticker-item';
-        const img = document.createElement('img'); img.src = '/static/' + t.image_path; img.alt = t.name; img.title = t.name;
-        div.appendChild(img);
-        div.onclick = () => applyTemplate(t);
-        if (t.owner_id && t.owner_id === CURRENT_USER_ID) {
-            const del = document.createElement('button');
-            del.type = 'button'; del.className = 'sticker-del'; del.textContent = '×'; del.title = 'Удалить шаблон';
-            del.onclick = (e) => { e.stopPropagation(); deleteTemplate(t.id); };
-            div.appendChild(del);
-        }
-        return div;
-    }
-
-    async function loadTemplates(q) {
-        const grid = document.getElementById('templateGrid');
-        const myGrid = document.getElementById('myTemplateGrid');
-        grid.innerHTML = '<div class="empty-stickers">Загрузка...</div>';
-        try {
-            const url = '/content/templates' + (q ? '?q=' + encodeURIComponent(q) : '');
-            const resp = await fetch(url);
-            let items = await resp.json();
-            if (!Array.isArray(items)) items = [];
-            const mine = items.filter(t => t.owner_id && t.owner_id === CURRENT_USER_ID);
-            const common = items.filter(t => !(t.owner_id && t.owner_id === CURRENT_USER_ID));
-
-            if (common.length === 0) grid.innerHTML = '<div class="empty-stickers">Шаблонов нет</div>';
-            else { grid.innerHTML = ''; common.forEach(t => grid.appendChild(makeTemplateItem(t))); }
-
-            if (myGrid) {
-                if (mine.length === 0) myGrid.innerHTML = '<div class="empty-stickers" style="padding: 8px 0;">Пока нет своих шаблонов</div>';
-                else { myGrid.innerHTML = ''; mine.forEach(t => myGrid.appendChild(makeTemplateItem(t))); }
-            }
-        } catch (e) { grid.innerHTML = '<div class="empty-stickers">Ошибка загрузки</div>'; }
-    }
-
-    async function createTemplate(name, imagePath) {
-        try {
-            const resp = await fetch('/content/templates', {
-                method: 'POST', headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({name: name, image_path: imagePath})
-            });
-            const data = await resp.json().catch(() => ({}));
-            if (!resp.ok) { alert(data.error || 'Не удалось создать шаблон'); return; }
-            await loadTemplates();
-            return data;
-        } catch (e) { alert('Ошибка создания шаблона'); }
-    }
-
-    async function uploadTemplateFile(file) {
-        const form = new FormData(); form.append('file', file); form.append('kind', 'template');
-        try {
-            const up = await fetch('/files', { method: 'POST', body: form });
-            const upData = await up.json().catch(() => ({}));
-            if (!up.ok) { alert(upData.error || 'Не удалось загрузить картинку'); return; }
-            const name = (file.name.replace(/\.[^.]+$/, '') || 'Мой шаблон').slice(0, 50);
-            await createTemplate(name, upData.path);
-        } catch (e) { alert('Ошибка загрузки шаблона'); }
-    }
-
-    async function saveCanvasAsTemplate() {
-        const titleInput = document.getElementById('projectTitle');
-        const defaultName = ((titleInput && titleInput.value) || '').trim() || 'Мой шаблон';
-        const name = (prompt('Название шаблона:', defaultName) || '').trim();
-        if (!name) return;
-
-        const prevSelected = state.selectedId; state.selectedId = null; render();
-        try {
-            const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-            if (!blob) throw new Error('canvas');
-            const form = new FormData(); form.append('file', blob, 'template.png'); form.append('kind', 'template');
-            const up = await fetch('/files', { method: 'POST', body: form });
-            const upData = await up.json().catch(() => ({}));
-            if (!up.ok) { alert(upData.error || 'Не удалось сохранить картинку'); return; }
-            await createTemplate(name.slice(0, 50), upData.path);
-        } catch (e) { alert('Не удалось сохранить шаблон'); }
-        finally { state.selectedId = prevSelected; render(); }
-    }
-
-    async function deleteTemplate(id) {
-        if (!confirm('Удалить свой шаблон?')) return;
-        try {
-            const resp = await fetch('/content/templates/' + encodeURIComponent(id), { method: 'DELETE' });
-            if (!resp.ok && resp.status !== 204) { alert('Не удалось удалить шаблон'); return; }
-            await loadTemplates();
-        } catch (e) { alert('Ошибка удаления шаблона'); }
-    }
-
-    async function applyTemplate(t) {
-        try {
-            const url = '/static/' + t.image_path;
-            state.bgImage = await loadImage(url);
-            state.bgUrl = url; state.bgFile = null;
-            resizeCanvasToImage();
-            render(); saveHistory();
-            document.getElementById('templatePanel').classList.remove('active');
-            const titleInput = document.getElementById('projectTitle');
-            if (titleInput && !titleInput.value.trim()) titleInput.value = t.name;
-        } catch (e) { alert('Не удалось загрузить шаблон'); }
-    }
-
-    // ==========================================
-    // РАЗМЕР ХОЛСТА И ЗУМ
-    // ==========================================
-    function resizeCanvasToImage() {
-        if (!state.bgImage) return;
-        const maxSize = 800;
-        let w = state.bgImage.width; let h = state.bgImage.height;
-        if (w > maxSize || h > maxSize) {
-            const ratio = Math.min(maxSize / w, maxSize / h);
-            w *= ratio; h *= ratio;
-        }
-        canvas.width = w; canvas.height = h;
-    }
-
-    let currentScale = 1;
-    function zoomCanvas(factor) {
-        if (factor === 1) currentScale = 1;
-        else currentScale *= factor;
-        currentScale = Math.max(0.2, Math.min(currentScale, 3));
-        document.getElementById('canvasWrapper').style.transform = `scale(${currentScale})`;
-    }
-
-    // ==========================================
-    // ОТРИСОВКА
-    // ==========================================
-    function render() {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        
-        if (state.bgImage) ctx.drawImage(state.bgImage, 0, 0, canvas.width, canvas.height);
-        else { ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, canvas.width, canvas.height); }
-        
-        state.objects.forEach(obj => {
-            if (obj.hidden) return;
-            
-            ctx.save();
-            ctx.globalAlpha = obj.opacity !== undefined ? obj.opacity : 1;
-
-            if (obj.angle) {
-                ctx.translate(obj.x, obj.y);
-                ctx.rotate(obj.angle * Math.PI / 180);
-                ctx.translate(-obj.x, -obj.y);
-            }
-            if (obj.flipX || obj.flipY) {
-                ctx.translate(obj.x, obj.y);
-                ctx.scale(obj.flipX ? -1 : 1, obj.flipY ? -1 : 1);
-                ctx.translate(-obj.x, -obj.y);
-            }
-
-            if (obj.type === 'text') drawText(obj);
-            else if (obj.type === 'sticker') drawSticker(obj);
-            else if (obj.type === 'brush') drawBrush(obj);
-            
-            ctx.restore();
-            
-            // Выделяем только если это не кисть (по просьбе)
-            if (obj.id === state.selectedId && obj.type !== 'brush') drawSelectionBox(obj);
-        });
-    }
-
-    function drawText(obj) {
-        ctx.font = `bold ${obj.fontSize}px ${obj.fontFamily}`;
-        ctx.textAlign = "center"; ctx.lineJoin = "round"; ctx.textBaseline = "middle";
-        ctx.strokeStyle = obj.strokeColor; ctx.lineWidth = obj.fontSize / 8;
-        ctx.strokeText(obj.text, obj.x, obj.y);
-        ctx.fillStyle = obj.color; ctx.fillText(obj.text, obj.x, obj.y);
-    }
-
-    function drawSticker(obj) {
-        const img = state.stickerImages[obj.src];
-        if (img && img.complete && img.naturalWidth > 0) {
-            ctx.drawImage(img, obj.x - obj.size/2, obj.y - obj.size/2, obj.size, obj.size);
-            if (obj.filterColor) {
-                ctx.globalCompositeOperation = 'source-atop';
-                ctx.fillStyle = obj.filterColor;
-                ctx.fillRect(obj.x - obj.size/2, obj.y - obj.size/2, obj.size, obj.size);
-                ctx.globalCompositeOperation = 'source-over';
-            }
-        }
-    }
-
-    function drawBrush(obj) {
-        if (!obj.points || obj.points.length < 2) return;
-        ctx.beginPath(); ctx.strokeStyle = obj.color; ctx.lineWidth = obj.size;
-        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-        ctx.moveTo(obj.points[0].x, obj.points[0].y);
-        for (let i = 1; i < obj.points.length; i++) ctx.lineTo(obj.points[i].x, obj.points[i].y);
-        ctx.stroke();
-    }
-
-    function drawSelectionBox(obj) {
-        ctx.save(); ctx.strokeStyle = '#e462fb'; ctx.lineWidth = 2; ctx.setLineDash([5, 5]);
-        let w = 0, h = 0;
-        if (obj.type === 'text') {
-            ctx.font = `bold ${obj.fontSize}px ${obj.fontFamily}`;
-            const metrics = ctx.measureText(obj.text); w = metrics.width; h = obj.fontSize;
-        } else if (obj.type === 'sticker') { w = obj.size; h = obj.size; }
-        
-        if (w === 0) { ctx.restore(); return; }
-
-        ctx.strokeRect(obj.x - w/2 - 5, obj.y - h/2 - 5, w + 10, h + 10);
-        ctx.setLineDash([]);
-        ctx.fillStyle = '#e462fb';
-        ctx.beginPath(); ctx.arc(obj.x + w/2 + 5, obj.y + h/2 + 5, 6, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(obj.x, obj.y - h/2 - 20, 6, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-    }
-
-    // ==========================================
-    // ДОБАВЛЕНИЕ
-    // ==========================================
-    function addText() {
-        state.activeBrushLayerId = null; // Сбрасываем слой кисти
-        const obj = {
-            id: state.nextId++, type: 'text', text: 'Ваш текст',
-            x: canvas.width / 2, y: canvas.height / 2,
-            fontSize: 48, fontFamily: 'Impact, sans-serif',
-            color: '#ffffff', strokeColor: '#000000',
-            hidden: false, angle: 0, opacity: 1, flipX: false, flipY: false
-        };
-        state.objects.push(obj);
-        state.selectedId = obj.id;
-        setTool('select');
-        render(); renderLayers(); renderProperties(); saveHistory();
-    }
-
-    async function addSticker(url) {
-        state.activeBrushLayerId = null; // Сбрасываем слой кисти
-        if (!state.stickerImages[url]) {
-            const img = new Image(); img.crossOrigin = "Anonymous"; img.src = url;
-            await new Promise(resolve => { img.onload = resolve; img.onerror = resolve; });
-            state.stickerImages[url] = img;
-        }
-        const obj = {
-            id: state.nextId++, type: 'sticker', src: url,
-            x: canvas.width / 2, y: canvas.height / 2,
-            size: 120, hidden: false, angle: 0, opacity: 1, flipX: false, flipY: false
-        };
-        state.objects.push(obj);
-        state.selectedId = obj.id;
-        render(); renderLayers(); renderProperties(); saveHistory();
-        document.getElementById('stickerPanel').classList.remove('active');
-    }
-
-    // ==========================================
-    // МЫШЬ
-    // ==========================================
-    function getMousePos(e) {
-        const rect = canvas.getBoundingClientRect();
-        return {
-            x: (e.clientX - rect.left) * (canvas.width / rect.width),
-            y: (e.clientY - rect.top) * (canvas.height / rect.height)
-        };
-    }
-
-    function onMouseDown(e) {
-        const pos = getMousePos(e);
-        
-        if (state.tool === 'brush') { 
-            state.isDrawing = true; 
-            state.currentPath = [pos]; 
-            return; 
-        }
-        
-        if (state.tool === 'select') {
-            const selectedObj = state.objects.find(o => o.id === state.selectedId);
-            if (selectedObj && selectedObj.type !== 'brush') {
-                let w = 0, h = 0;
-                if (selectedObj.type === 'sticker') { w = selectedObj.size; h = selectedObj.size; }
-                else if (selectedObj.type === 'text') { 
-                    ctx.font = `bold ${selectedObj.fontSize}px ${selectedObj.fontFamily}`;
-                    const metrics = ctx.measureText(selectedObj.text);
-                    w = metrics.width; h = selectedObj.fontSize;
-                }
-
-                if (Math.hypot(pos.x - (selectedObj.x + w/2 + 5), pos.y - (selectedObj.y + h/2 + 5)) < 15) {
-                    state.isResizing = true; state.resizeHandle = 'size';
-                    state.startSize = selectedObj.size || selectedObj.fontSize;
-                    state.startX = pos.x; state.startY = pos.y; return;
-                }
-                if (Math.hypot(pos.x - selectedObj.x, pos.y - (selectedObj.y - h/2 - 20)) < 15) {
-                    state.isResizing = true; state.resizeHandle = 'rotate';
-                    state.startAngle = selectedObj.angle || 0;
-                    state.startX = pos.x; state.startY = pos.y; return;
-                }
-            }
-
-            const clicked = findObjectAt(pos.x, pos.y);
-            if (clicked && clicked.type !== 'brush') {
-                state.selectedId = clicked.id;
-                state.isDragging = true;
-                state.dragOffsetX = pos.x - clicked.x;
-                state.dragOffsetY = pos.y - clicked.y;
-            } else {
-                state.selectedId = null;
-                setTool('select');
-            }
-            render(); renderLayers(); renderProperties();
-        }
-    }
-
-    function onMouseMove(e) {
-        const pos = getMousePos(e);
-        
-        if (state.isDrawing) {
-            state.currentPath.push(pos); render();
-            ctx.beginPath(); ctx.strokeStyle = state.brushColor; ctx.lineWidth = state.brushSize;
-            ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-            ctx.moveTo(state.currentPath[0].x, state.currentPath[0].y);
-            for (let i = 1; i < state.currentPath.length; i++) ctx.lineTo(state.currentPath[i].x, state.currentPath[i].y);
-            ctx.stroke(); return;
-        }
-        
-        if (state.isResizing && state.selectedId) {
-            const obj = state.objects.find(o => o.id === state.selectedId);
-            if (!obj) return;
-
-            if (state.resizeHandle === 'size') {
-                const delta = (pos.x - state.startX); 
-                let newSize = state.startSize + delta;
-                if (newSize < 20) newSize = 20;
-                if (obj.type === 'sticker') obj.size = newSize;
-                else if (obj.type === 'text') obj.fontSize = newSize;
-                render();
-            } else if (state.resizeHandle === 'rotate') {
-                const angleRad = Math.atan2(pos.y - obj.y, pos.x - obj.x);
-                obj.angle = (angleRad * 180 / Math.PI) + 90;
-                render();
-            }
-            return;
-        }
-
-        if (state.isDragging && state.selectedId) {
-            const obj = state.objects.find(o => o.id === state.selectedId);
-            if (obj) { obj.x = pos.x - state.dragOffsetX; obj.y = pos.y - state.dragOffsetY; render(); }
-        } else {
-            if (state.tool === 'select') {
-                const over = findObjectAt(pos.x, pos.y);
-                canvas.classList.toggle('movable', !!over && over.type !== 'brush');
-            }
-        }
-    }
-
-    function onMouseUp() {
-        if (state.isDrawing && state.currentPath.length > 1) {
-            // Ищем активный слой кисти
-            let activeLayer = state.objects.find(o => o.id === state.activeBrushLayerId);
-            
-            if (activeLayer && activeLayer.type === 'brush') {
-                // Добавляем точки в существующий слой
-                activeLayer.points.push(...state.currentPath);
-            } else {
-                // Создаем новый слой для кисти
-                const obj = {
-                    id: state.nextId++, type: 'brush',
-                    points: [...state.currentPath], color: state.brushColor, size: state.brushSize,
-                    hidden: false, angle: 0, opacity: 1
-                };
-                state.objects.push(obj);
-                state.activeBrushLayerId = obj.id; // Запоминаем его
-            }
-            renderLayers(); renderProperties(); saveHistory();
-        }
-        
-        if (state.isDragging || state.isResizing) {
-            saveHistory(); state.isDragging = false; state.isResizing = false; state.resizeHandle = null;
-        }
-        state.isDrawing = false; state.currentPath = []; render();
-    }
-
-    function findObjectAt(x, y) {
-        for (let i = state.objects.length - 1; i >= 0; i--) {
-            const obj = state.objects[i];
-            if (obj.hidden) continue;
-            if (obj.type === 'text') {
-                ctx.font = `bold ${obj.fontSize}px ${obj.fontFamily}`;
-                const metrics = ctx.measureText(obj.text);
-                if (Math.abs(x - obj.x) < metrics.width / 2 && Math.abs(y - obj.y) < obj.fontSize / 2) return obj;
-            } else if (obj.type === 'sticker') {
-                if (Math.abs(x - obj.x) < obj.size / 2 && Math.abs(y - obj.y) < obj.size / 2) return obj;
-            } else if (obj.type === 'brush' && obj.points) {
-                // Кисть не выделяем (по просьбе), но возвращаем, чтобы не выделять под ней что-то
-                for (let p of obj.points) if (Math.hypot(x - p.x, y - p.y) < obj.size / 2 + 5) return obj;
-            }
-        }
-        return null;
-    }
-
-    // ==========================================
-    // СВОЙСТВА (ИНТЕРФЕЙС)
-    // ==========================================
-    function renderProperties() {
-        const container = document.getElementById('propertiesContent');
-        const obj = state.objects.find(o => o.id === state.selectedId);
-        
-        if (!obj || obj.type === 'brush') { container.innerHTML = 'Выберите объект на холсте или добавьте новый.'; return; }
-        
-        let html = '';
-        
-        const opacityHtml = `
-            <div class="prop-group" style="margin-top: 16px; padding-top: 16px; border-top: 1px dashed #eee;">
-                <label class="prop-label">Прозрачность: ${Math.round((obj.opacity !== undefined ? obj.opacity : 1) * 100)}%</label>
-                <input type="range" min="0" max="1" step="0.01" value="${obj.opacity !== undefined ? obj.opacity : 1}" style="width: 100%;" oninput="updateProp('opacity', parseFloat(this.value))">
-            </div>
-        `;
-
-        if (obj.type === 'text') {
-            html = `
-                <div class="prop-group">
-                    <label class="prop-label">Текст</label>
-                    <input type="text" class="input-text" value="${obj.text.replace(/"/g, '&quot;')}" oninput="updateProp('text', this.value)">
-                </div>
-                <div class="prop-group">
-                    <label class="prop-label">Шрифт</label>
-                    <select class="input-select" onchange="updateProp('fontFamily', this.value)">
-                        <option value="Impact, sans-serif" ${obj.fontFamily.includes('Impact') ? 'selected' : ''}>Impact</option>
-                        <option value="Arial, sans-serif" ${obj.fontFamily.includes('Arial') ? 'selected' : ''}>Arial</option>
-                        <option value="Rubik, sans-serif" ${obj.fontFamily.includes('Rubik') ? 'selected' : ''}>Rubik</option>
-                        <option value="Comic Sans MS, cursive" ${obj.fontFamily.includes('Comic') ? 'selected' : ''}>Comic Sans</option>
-                    </select>
-                </div>
-                <div class="prop-row">
-                    <div style="flex: 1;">
-                        <label class="prop-label">Размер</label>
-                        <input type="number" class="input-text" value="${obj.fontSize}" min="10" max="200" oninput="updateProp('fontSize', parseInt(this.value))">
-                    </div>
-                    <div style="width: 40px;">
-                        <label class="prop-label">Цвет</label>
-                        <div class="input-color-wrapper"><input type="color" class="input-color" value="${obj.color}" oninput="updateProp('color', this.value)"></div>
-                    </div>
-                </div>
-                <div class="prop-group">
-                    <label class="prop-label">Отражение</label>
-                    <div style="display: flex; gap: 8px;">
-                        <button onclick="toggleFlip('flipX')" style="flex:1; padding: 8px; border-radius: 8px; border: 1px solid #ccc; background: ${obj.flipX ? '#e462fb' : '#fff'}; color: ${obj.flipX ? '#fff' : '#333'}; cursor: pointer;">↔️ Гориз.</button>
-                        <button onclick="toggleFlip('flipY')" style="flex:1; padding: 8px; border-radius: 8px; border: 1px solid #ccc; background: ${obj.flipY ? '#e462fb' : '#fff'}; color: ${obj.flipY ? '#fff' : '#333'}; cursor: pointer;">↕️ Верт.</button>
-                    </div>
-                </div>
-            ` + opacityHtml;
-        } else if (obj.type === 'sticker') {
-            html = `
-                <div class="prop-group">
-                    <label class="prop-label">Стикер</label>
-                    <img src="${obj.src}" style="max-width: 100%; max-height: 80px; display: block; margin: 0 auto;">
-                </div>
-                <div class="prop-group">
-                    <label class="prop-label">Размер: ${Math.round(obj.size)}px</label>
-                    <div class="prop-row">
-                        <input type="number" class="input-text" style="width: 80px;" value="${Math.round(obj.size)}" min="30" max="800" oninput="updateProp('size', parseInt(this.value))">
-                        <input type="range" min="30" max="800" value="${Math.round(obj.size)}" style="flex: 1;" oninput="updateProp('size', parseInt(this.value))">
-                    </div>
-                </div>
-                <div class="prop-group">
-                    <label class="prop-label">Поворот: ${Math.round(obj.angle || 0)}°</label>
-                    <input type="range" min="0" max="360" value="${Math.round(obj.angle || 0)}" style="width: 100%;" oninput="updateProp('angle', parseInt(this.value))">
-                </div>
-                <div class="prop-group">
-                    <label class="prop-label">Отражение</label>
-                    <div style="display: flex; gap: 8px;">
-                        <button onclick="toggleFlip('flipX')" style="flex:1; padding: 8px; border-radius: 8px; border: 1px solid #ccc; background: ${obj.flipX ? '#e462fb' : '#fff'}; color: ${obj.flipX ? '#fff' : '#333'}; cursor: pointer;">↔️ Гориз.</button>
-                        <button onclick="toggleFlip('flipY')" style="flex:1; padding: 8px; border-radius: 8px; border: 1px solid #ccc; background: ${obj.flipY ? '#e462fb' : '#fff'}; color: ${obj.flipY ? '#fff' : '#333'}; cursor: pointer;">↕️ Верт.</button>
-                    </div>
-                </div>
-                <div class="prop-group">
-                    <label class="prop-label">Цветовой фильтр</label>
-                    <div class="prop-row">
-                        <input type="color" id="filterColor" value="${obj.filterColor || '#ffffff'}" style="width: 40px; height: 40px; border-radius: 8px; border: 1px solid #ccc; padding: 2px;">
-                        <button onclick="applyStickerFilter()" style="flex: 1; padding: 8px; border-radius: 8px; border: none; background: #e462fb; color: #fff; font-weight: 600; cursor: pointer;">Применить</button>
-                    </div>
-                </div>
-            ` + opacityHtml;
-        }
-        
-        html += `
-            <div style="margin-top: 16px;">
-                <button onclick="deleteSelected()" style="width: 100%; padding: 10px; background: #FFE0E0; color: var(--danger-color); border: none; border-radius: 8px; font-weight: 600; cursor: pointer;">🗑 Удалить объект</button>
-            </div>
-        `;
-        
-        container.innerHTML = html;
-    }
-
-    function toggleFlip(dir) {
-        const obj = state.objects.find(o => o.id === state.selectedId);
-        if (!obj) return;
-        obj[dir] = !obj[dir];
-        render();
-        renderProperties(); // Перерисовываем кнопки, чтобы обновился цвет
-        saveHistory();
-    }
-
-    function applyStickerFilter() {
-        const obj = state.objects.find(o => o.id === state.selectedId);
-        if (!obj || obj.type !== 'sticker') return;
-        obj.filterColor = document.getElementById('filterColor').value;
-        render();
-        saveHistory();
-    }
-
-    function updateProp(key, value) {
-        const obj = state.objects.find(o => o.id === state.selectedId);
-        if (!obj) return;
-        obj[key] = value;
-        render();
-        renderLayers();
-        if (key === 'size' || key === 'angle' || key === 'fontSize' || key === 'opacity') renderProperties();
-        saveHistory();
-    }
-
-    // ==========================================
-    // СЛОИ
-    // ==========================================
-    function renderLayers() {
-        const list = document.getElementById('layersList');
-        document.getElementById('layersCount').textContent = state.objects.length;
-        
-        if (state.objects.length === 0) { list.innerHTML = '<div style="color: var(--text-muted); font-size: 14px; text-align: center; padding: 20px 0;">Пока пусто</div>'; return; }
-        
-        list.innerHTML = '';
-        [...state.objects].reverse().forEach(obj => {
-            const div = document.createElement('div');
-            div.className = 'layer-item' + (obj.id === state.selectedId ? ' active' : '');
-            
-            let icon = '📝', name = 'Объект';
-            if (obj.type === 'text') { icon = 'T'; name = obj.text.substring(0, 20) || 'Текст'; }
-            else if (obj.type === 'sticker') { icon = '🖼'; name = 'Стикер'; }
-            else if (obj.type === 'brush') { icon = '🖌'; name = 'Слой кисти'; }
-            
-            div.innerHTML = `
-                <div class="layer-name"><span>${icon}</span> ${name}</div>
-                <div class="layer-controls">
-                    <button class="btn-layer-ctrl" title="Видимость" onclick="event.stopPropagation(); toggleHidden(${obj.id})">${obj.hidden ? '👁‍🗨' : '👁'}</button>
-                    <button class="btn-layer-ctrl" title="Выше" onclick="event.stopPropagation(); moveUp(${obj.id})">↑</button>
-                    <button class="btn-layer-ctrl" title="Ниже" onclick="event.stopPropagation(); moveDown(${obj.id})">↓</button>
-                    <button class="btn-layer-ctrl" title="Удалить" onclick="event.stopPropagation(); deleteObj(${obj.id})">✕</button>
-                </div>
-            `;
-            div.onclick = () => { state.selectedId = obj.id; setTool('select'); render(); renderLayers(); renderProperties(); };
-            list.appendChild(div);
-        });
-    }
-
-    function toggleHidden(id) { const obj = state.objects.find(o => o.id === id); if (obj) { obj.hidden = !obj.hidden; render(); renderLayers(); saveHistory(); } }
-    function moveUp(id) { const idx = state.objects.findIndex(o => o.id === id); if (idx < state.objects.length - 1) { [state.objects[idx], state.objects[idx + 1]] = [state.objects[idx + 1], state.objects[idx]]; render(); renderLayers(); saveHistory(); } }
-    function moveDown(id) { const idx = state.objects.findIndex(o => o.id === id); if (idx > 0) { [state.objects[idx], state.objects[idx - 1]] = [state.objects[idx - 1], state.objects[idx]]; render(); renderLayers(); saveHistory(); } }
-    function deleteObj(id) { state.objects = state.objects.filter(o => o.id !== id); if (state.selectedId === id) state.selectedId = null; if (state.activeBrushLayerId === id) state.activeBrushLayerId = null; render(); renderLayers(); renderProperties(); saveHistory(); }
-    function deleteSelected() { if (state.selectedId) deleteObj(state.selectedId); }
-
-    // ==========================================
-    // ИСТОРИЯ
-    // ==========================================
-    function saveHistory() {
-        state.history = state.history.slice(0, state.historyIndex + 1);
-        const snapshot = JSON.stringify({ objects: state.objects, selectedId: state.selectedId, nextId: state.nextId, canvasW: canvas.width, canvasH: canvas.height });
-        state.history.push(snapshot);
-        if (state.history.length > state.maxHistory) state.history.shift();
-        state.historyIndex = state.history.length - 1;
-    }
-
-    function undo() { if (state.historyIndex <= 0) return; state.historyIndex--; restoreHistory(); }
-    function redo() { if (state.historyIndex >= state.history.length - 1) return; state.historyIndex++; restoreHistory(); }
-    function restoreHistory() {
-        const snapshot = JSON.parse(state.history[state.historyIndex]);
-        state.objects = snapshot.objects; 
-        state.selectedId = snapshot.selectedId; 
-        state.nextId = snapshot.nextId;
-        canvas.width = snapshot.canvasW || 600;
-        canvas.height = snapshot.canvasH || 600;
-        render(); renderLayers(); renderProperties();
-    }
-
-    // ==========================================
-    // ИНСТРУМЕНТЫ
-    // ==========================================
-    function setTool(tool) {
-        state.tool = tool;
-        document.getElementById('toolSelect').classList.toggle('active', tool === 'select');
-        document.getElementById('toolBrush').classList.toggle('active', tool === 'brush');
-        canvas.classList.toggle('drawing', tool === 'brush');
-        if (tool === 'brush') document.getElementById('brushColorPicker').click();
-    }
-
-    function toggleStickerPanel() { 
-        // Закрываем панель шаблонов при открытии стикеров
-        document.getElementById('templatePanel').classList.remove('active');
-        document.getElementById('stickerPanel').classList.toggle('active'); 
-    }
-
-    // ==========================================
-    // ФОН / СКАЧИВАНИЕ
-    // ==========================================
-    function loadBackground(event) {
-        const file = event.target.files[0];
-        if (file) {
-            state.bgFile = file; state.bgUrl = null;
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                const img = new Image();
-                img.onload = () => { state.bgImage = img; resizeCanvasToImage(); render(); saveHistory(); };
-                img.src = e.target.result;
-            };
-            reader.readAsDataURL(file);
-        }
-    }
-
-    function downloadMeme() {
-        const prevSelected = state.selectedId; state.selectedId = null; render();
-        const link = document.createElement('a'); link.download = 'my_memair_meme.png'; link.href = canvas.toDataURL('image/png'); link.click();
-        state.selectedId = prevSelected; render();
-    }
-
-    // ==========================================
-    // СОХРАНЕНИЕ И ЗАГРУЗКА ПРОЕКТОВ
-    // ==========================================
-    function setSaveStatus(message, isError) {
-        const el = document.getElementById('saveStatus');
-        if (!el) return;
-        el.textContent = message || '';
-        el.style.color = isError ? 'var(--danger-color)' : '#0E9F6E';
-    }
-
-    function loadImage(src) {
-        return new Promise((resolve, reject) => {
-            const img = new Image();
-            img.onload = () => resolve(img);
-            img.onerror = () => reject(new Error('Не удалось загрузить изображение'));
-            img.src = src;
-        });
-    }
-
-    async function api(method, url, body, isForm) {
-        const opts = { method: method, headers: {} };
-        if (body !== undefined && body !== null) {
-            if (isForm) opts.body = body;
-            else { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
-        }
-        const resp = await fetch(url, opts);
-        if (resp.status === 401) { window.location.href = '/login?next=' + encodeURIComponent(window.location.pathname + window.location.search); throw new Error('Требуется вход'); }
-        if (!resp.ok) {
-            let message = 'Ошибка ' + resp.status;
-            try { const data = await resp.json(); if (data && data.error) message = data.error; } catch (e) {}
-            throw new Error(message);
-        }
-        if (resp.status === 204) return null;
-        const contentType = resp.headers.get('content-type') || '';
-        return contentType.includes('application/json') ? resp.json() : null;
-    }
-
-    async function ensureBackgroundUploaded() {
-        if (state.bgUrl) return state.bgUrl;
-        if (!state.bgImage) return null;
-        const off = document.createElement('canvas'); off.width = canvas.width; off.height = canvas.height;
-        off.getContext('2d').drawImage(state.bgImage, 0, 0, off.width, off.height);
-        const blob = await new Promise(resolve => off.toBlob(resolve, 'image/png'));
-        if (!blob) throw new Error('Не удалось подготовить фон');
-        const form = new FormData(); form.append('file', blob, 'background.png'); form.append('kind', 'meme');
-        const data = await api('POST', '/files', form, true); state.bgUrl = data.url;
-        return state.bgUrl;
-    }
-
-    async function uploadComposite() {
-        const prevSelected = state.selectedId; state.selectedId = null; render();
-        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-        state.selectedId = prevSelected; render();
-        if (!blob) throw new Error('Не удалось подготовить изображение');
-        const form = new FormData(); form.append('file', blob, 'meme.png'); form.append('kind', 'meme');
-        const data = await api('POST', '/files', form, true);
-        return data.path;
-    }
-
-    function buildLayers(bgUrl) {
-        const layers = [{ name: 'Фон', layer_type: 'image', z_index: 0, content: { is_background: true, src: bgUrl || null, width: canvas.width, height: canvas.height }, opacity: 1, visible: true }];
-        state.objects.forEach((obj, index) => {
-            const layer = {
-                name: obj.type === 'text' ? (obj.text || 'Текст').slice(0, 64) : (obj.type === 'sticker' ? 'Стикер' : 'Слой кисти'),
-                z_index: index + 1, opacity: obj.opacity !== undefined ? obj.opacity : 1, visible: !obj.hidden
-            };
-            if (obj.type === 'text') {
-                layer.layer_type = 'text';
-                layer.content = { text: obj.text, x: obj.x, y: obj.y, fontSize: obj.fontSize, fontFamily: obj.fontFamily, color: obj.color, strokeColor: obj.strokeColor, angle: obj.angle || 0, flipX: obj.flipX || false, flipY: obj.flipY || false };
-            } else if (obj.type === 'sticker') {
-                layer.layer_type = 'sticker';
-                layer.content = { src: obj.src, x: obj.x, y: obj.y, size: obj.size, angle: obj.angle || 0, filterColor: obj.filterColor || null, flipX: obj.flipX || false, flipY: obj.flipY || false };
-            } else if (obj.type === 'brush') {
-                layer.layer_type = 'drawing';
-                layer.content = { points: obj.points, color: obj.color, size: obj.size, angle: obj.angle || 0 };
-            } else return;
-            layers.push(layer);
-        });
-        return layers;
-    }
-
-    async function loadProject(id) {
-        const meme = await api('GET', '/content/memes/' + encodeURIComponent(id));
-        const layers = await api('GET', '/content/memes/' + encodeURIComponent(id) + '/layers');
-        state.memeId = meme.id; state.memeStatus = meme.status;
-        const titleInput = document.getElementById('projectTitle');
-        if (titleInput) titleInput.value = meme.title || '';
-
-        const bgLayer = layers.find(l => l.content && l.content.is_background);
-        let bgSrc = null;
-        if (bgLayer && bgLayer.content && bgLayer.content.src) {
-            const src = bgLayer.content.src;
-            bgSrc = src.startsWith('/static/') || src.startsWith('http') ? src : '/static/' + src;
-        } else if (layers.length === 0 && meme.image_path) {
-            bgSrc = meme.image_path.startsWith('/static/') ? meme.image_path : '/static/' + meme.image_path;
-        }
-
-        if (bgSrc) { state.bgImage = await loadImage(bgSrc); state.bgUrl = bgSrc; }
-        else { state.bgImage = null; state.bgUrl = null; }
-        state.bgFile = null;
-
-        canvas.width = meme.canvas_width || (state.bgImage ? state.bgImage.width : 600);
-        canvas.height = meme.canvas_height || (state.bgImage ? state.bgImage.height : 600);
-
-        state.objects = [];
-        const contentLayers = layers.filter(l => !(l.content && l.content.is_background)).sort((a, b) => a.z_index - b.z_index);
-
-        let nextId = 1;
-        contentLayers.forEach(layer => {
-            const c = layer.content || {};
-            let obj = null;
-            if (layer.layer_type === 'text') {
-                obj = { id: nextId++, type: 'text', text: c.text || '', x: c.x || 0, y: c.y || 0, fontSize: c.fontSize || c.font_size || 48, fontFamily: c.fontFamily || c.font || 'Impact, sans-serif', color: c.color || '#ffffff', strokeColor: c.strokeColor || '#000000', hidden: !layer.visible, angle: c.angle || 0, opacity: layer.opacity !== undefined ? layer.opacity : 1, flipX: c.flipX || false, flipY: c.flipY || false };
-            } else if (layer.layer_type === 'sticker' || layer.layer_type === 'image') {
-                obj = { id: nextId++, type: 'sticker', src: c.src, x: c.x || 0, y: c.y || 0, size: c.size || c.width || 120, hidden: !layer.visible, angle: c.angle || 0, opacity: layer.opacity !== undefined ? layer.opacity : 1, flipX: c.flipX || false, flipY: c.flipY || false, filterColor: c.filterColor || null };
-            } else if (layer.layer_type === 'drawing') {
-                obj = { id: nextId++, type: 'brush', points: c.points || [], color: c.color || '#000000', size: c.size || 5, hidden: !layer.visible, angle: c.angle || 0, opacity: layer.opacity !== undefined ? layer.opacity : 1 };
-            }
-            if (obj) state.objects.push(obj);
-        });
-
-        state.nextId = nextId; state.selectedId = null;
-
-        const stickerSources = [...new Set(state.objects.filter(o => o.type === 'sticker' && o.src).map(o => o.src))];
-        await Promise.all(stickerSources.map(async src => { try { state.stickerImages[src] = await loadImage(src); } catch (e) {} }));
-
-        render(); renderLayers(); renderProperties();
-        state.history = []; state.historyIndex = -1; saveHistory(); setSaveStatus('', false);
-    }
-
-    async function saveProject() {
-        const btn = document.getElementById('saveProjectBtn');
-        const titleInput = document.getElementById('projectTitle');
-        const title = ((titleInput && titleInput.value) || '').trim() || 'Без названия';
-
-        if (btn) { btn.disabled = true; btn.dataset.oldText = btn.textContent; btn.textContent = 'Сохранение...'; }
-        setSaveStatus('Сохранение...', false);
-
-        try {
-            const bgUrl = await ensureBackgroundUploaded();
-            const imagePath = await uploadComposite();
-            const payload = { title: title, image_path: imagePath, canvas_width: canvas.width, canvas_height: canvas.height };
-
-            if (state.memeId && (state.memeStatus === 'published' || state.memeStatus === 'on_moderation')) {
-                const submitted = await api('POST', '/content/memes/' + state.memeId + '/submit');
-                state.memeStatus = submitted.status;
-            }
-
-            if (!state.memeId) {
-                const created = await api('POST', '/content/memes', payload);
-                state.memeId = created.id; state.memeStatus = created.status;
-                await api('PATCH', '/content/memes/' + created.id, { status: 'saved' });
-                state.memeStatus = 'saved';
-            } else {
-                const canSetStatus = (state.memeStatus === 'draft' || state.memeStatus === 'saved');
-                const patch = Object.assign({}, payload);
-                if (canSetStatus) patch.status = 'saved';
-                await api('PATCH', '/content/memes/' + state.memeId, patch);
-                if (canSetStatus) state.memeStatus = 'saved';
-            }
-
-            await api('PUT', '/content/memes/' + state.memeId + '/layers', buildLayers(imagePath));
-            history.replaceState(null, '', '/editor?meme_id=' + state.memeId);
-            setSaveStatus('Проект сохранён', false);
-        } catch (e) {
-            if (!e || e.message !== 'Требуется вход') setSaveStatus((e && e.message) || 'Ошибка сохранения', true);
-        } finally {
-            if (btn) { btn.disabled = false; btn.textContent = btn.dataset.oldText || 'Сохранить проект'; }
-        }
-    }
-</script>
+<script src="{{ url_for('static', filename='js/editor.js') }}"></script>
 {% endblock %}
