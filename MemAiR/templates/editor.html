@@ -2,97 +2,10 @@
 {% block title %}Редактор мемов — MemAiR{% endblock %}
 
 {% block content %}
-<style>
-    .editor-layout { display: flex; height: calc(100vh - 90px); padding: 16px; gap: 16px; box-sizing: border-box; }
-    .panel { background: #fff; border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); display: flex; flex-direction: column; border: 1px solid var(--border-color); }
-    
-    .toolbar-left { width: 72px; align-items: center; padding: 16px 0; gap: 8px; flex-shrink: 0; z-index: 10; }
-    .tool-btn { width: 48px; height: 48px; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; color: var(--text-muted); transition: all 0.2s; cursor: pointer; background: transparent; border: none; font-size: 18px; }
-    .tool-btn:hover { background: #FCE6FF; color: var(--color-purple); }
-    .tool-btn.active { background: var(--color-purple); color: #fff; box-shadow: 0 4px 12px rgba(228, 98, 251, 0.4); }
-    .divider-h { width: 32px; height: 1px; background: var(--border-color); margin: 8px 0; }
-    
-    .editor-top-bar { display: flex; justify-content: center; align-items: center; padding-bottom: 10px; }
-    .project-title-input { font-size: 24px; font-weight: 700; text-align: center; border: none; outline: none; background: transparent; width: 100%; max-width: 400px; color: var(--text-main); border-bottom: 2px solid transparent; transition: 0.2s; }
-    .project-title-input:focus { border-bottom-color: var(--color-purple); }
-
-    .canvas-area { 
-        flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; 
-        position: relative; overflow: auto; border-radius: var(--radius-lg); background: #E1E4E8; padding: 40px;
-    }
-    .canvas-wrapper { 
-        background: #fff; box-shadow: 0 10px 30px rgba(0,0,0,0.2); position: relative; 
-        transform-origin: center center; transition: transform 0.1s ease-out;
-    }
-    
-    #memeCanvas { display: block; cursor: default; }
-    #memeCanvas.movable { cursor: move; }
-    #memeCanvas.drawing { 
-        cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>') 2 22, crosshair; 
-    }
-    #memeCanvas.crosshair { cursor: crosshair; }
-
-    .resize-handle { position: absolute; right: -10px; bottom: -10px; width: 20px; height: 20px; background: var(--color-purple); border-radius: 50%; cursor: nwse-resize; z-index: 30; box-shadow: 0 2px 6px rgba(0,0,0,0.3); border: 2px solid #fff;}
-    
-    .panel-right { width: 340px; flex-shrink: 0; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
-    .panel-section { background: #fff; border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); padding: 20px; border: 1px solid var(--border-color); }
-    .section-title { font-size: 16px; font-weight: 700; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; }
-    
-    .prop-group { margin-bottom: 16px; }
-    .prop-label { font-size: 13px; font-weight: 600; color: var(--text-muted); margin-bottom: 8px; display: block; }
-    .input-text, .input-select { width: 100%; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 8px; font-family: inherit; font-size: 14px; outline: none; box-sizing: border-box;}
-    .input-text:focus, .input-select:focus { border-color: var(--color-purple); }
-    .prop-row { display: flex; gap: 8px; align-items: flex-end; }
-    .input-color-wrapper { width: 40px; height: 40px; border-radius: 8px; border: 1px solid var(--border-color); overflow: hidden; padding: 2px; cursor: pointer; flex-shrink: 0; }
-    .input-color { width: 100%; height: 100%; border: none; cursor: pointer; padding: 0; }
-    
-    .layer-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 8px; background: #F8F9FA; margin-bottom: 8px; border: 1px solid transparent; cursor: pointer; }
-    .layer-item:hover { border-color: var(--border-color); }
-    .layer-item.active { background: #FCE6FF; border-color: var(--color-purple); }
-    .layer-name { font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 140px; }
-    .layer-controls { display: flex; gap: 4px; }
-    .btn-layer-ctrl { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border-radius: 4px; color: var(--text-muted); cursor: pointer; background: none; border: none; font-size: 14px; }
-    .btn-layer-ctrl:hover { background: rgba(0,0,0,0.05); color: var(--text-main); }
-
-    .editor-save-bar { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
-    .editor-save-status { font-size: 14px; font-weight: 600; min-width: 120px; }
-
-    .btn-primary-custom { padding: 12px 28px; font-size: 15px; border-radius: 12px; background: var(--color-purple); color: #fff; font-weight: 700; border: none; cursor: pointer; text-decoration: none; display: inline-block; }
-    .btn-primary-custom:hover { background: var(--color-purple-hover); }
-    .btn-save-status-err { color: var(--danger-color); }
-    .btn-save-status-ok { color: #0E9F6E; }
-    
-    .sticker-panel { position: absolute; top: 80px; left: 100px; background: #fff; border-radius: var(--radius-md); box-shadow: 0 10px 30px rgba(0,0,0,0.2); padding: 16px; display: none; z-index: 20; width: 360px; max-height: 400px; overflow-y: auto; }
-    .sticker-panel.active { display: block; }
-    .sticker-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
-    .sticker-item { position: relative; width: 70px; height: 70px; display: flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 8px; transition: 0.2s; background: #F8F9FA; padding: 6px; }
-    .sticker-item:hover { background: #FCE6FF; transform: scale(1.05); }
-    .sticker-item img { max-width: 100%; max-height: 100%; object-fit: contain; }
-    .empty-stickers { text-align: center; color: var(--text-muted); font-size: 14px; padding: 20px; }
-    .sticker-section-title { font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin: 12px 0 4px; }
-    .sticker-upload-btn { padding: 6px 12px; border-radius: 8px; border: 1px solid var(--color-purple); background: #FCE6FF; color: var(--color-purple); font-weight: 600; font-size: 13px; cursor: pointer; }
-    .sticker-upload-btn:hover { background: var(--color-purple); color: #fff; }
-    .sticker-del { position: absolute; top: -4px; right: -4px; width: 20px; height: 20px; border-radius: 50%; border: none; background: var(--danger-color, #ff4757); color: #fff; font-size: 14px; line-height: 1; cursor: pointer; display: none; align-items: center; justify-content: center; padding: 0; }
-    .sticker-item:hover .sticker-del { display: flex; }
-
-    .btn-download { padding: 12px 32px; font-size: 16px; border-radius: 12px; background: linear-gradient(135deg, #fdaf09, #f59e0b); color: #4A2C00; font-weight: 800; border: none; cursor: pointer; box-shadow: 0 4px 15px rgba(253, 175, 9, 0.4); transition: 0.2s; display: flex; align-items: center; gap: 8px; }
-    .btn-download:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(253, 175, 9, 0.6); }
-    .btn-new-layer { width: 100%; margin-bottom: 10px; padding: 8px; border-radius: 8px; border: 1px dashed var(--color-purple); background: #FCE6FF; color: var(--color-purple); font-weight: 600; cursor: pointer; }
-    .tool-btn-emoji { font-size: 20px; }
-    .tool-btn-small { font-size: 10px; }
-    .flex-center-col { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
-    .sticker-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-    .sticker-head-title { font-weight: 700; }
-    .template-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
-    .template-head-title { font-weight: 700; white-space: nowrap; }
-    .template-search { flex: 1; min-width: 120px; padding: 6px 10px; }
-    .empty-pad { padding: 8px 0; }
-    .title-bar { display: flex; justify-content: center; align-items: center; padding-bottom: 10px; }
-    .props-hint { color: var(--text-muted); font-size: 14px; }
-    .layers-empty { color: var(--text-muted); font-size: 14px; text-align: center; padding: 20px 0; }
-</style>
-
-<div class="editor-layout" id="editorRoot" data-meme-id="{{ meme_id or '' }}" data-user-id="{{ user.id if user else '' }}" data-auth="{{ 'true' if user else 'false' }}">
+<div class="editor-layout" id="editorRoot"
+     data-meme-id="{{ meme_id or '' }}"
+     data-user-id="{{ user.id if user else '' }}"
+     data-auth="{{ 'true' if user else 'false' }}">
     
     <!-- ЛЕВАЯ ПАНЕЛЬ -->
     <div class="panel toolbar-left">
@@ -100,6 +13,11 @@
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
         </button>
         <input type="file" id="bgUpload" accept="image/*" style="display: none;">
+
+        <button class="tool-btn" id="btnAddImage" title="Добавить картинку (можно несколько)">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><line x1="21" y1="15" x2="12" y2="6"/><polyline points="15 3 21 3 21 9"/></svg>
+        </button>
+        <input type="file" id="imageUpload" accept="image/*" multiple style="display: none;">
 
         <button class="tool-btn tool-btn-emoji" id="btnTemplates" title="Шаблоны">🗂</button>
 
@@ -119,7 +37,6 @@
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
         </button>
 
-        <!-- Фигуры -->
         <button class="tool-btn" id="toolLine" data-tool="line" title="Линия">╱</button>
         <button class="tool-btn" id="toolRect" data-tool="rect" title="Прямоугольник">▭</button>
         <button class="tool-btn" id="toolCircle" data-tool="circle" title="Круг">◯</button>
@@ -149,11 +66,20 @@
         <div class="editor-top-bar">
             <input type="text" id="projectTitle" class="project-title-input" placeholder="Название проекта" maxlength="255">
         </div>
+        <div class="canvas-size-line">Размер холста: <span id="canvasSizeLabel">600 × 600</span> px</div>
 
         <div class="canvas-area" id="canvasArea">
             <div class="canvas-wrapper" id="canvasWrapper">
                 <canvas id="memeCanvas" width="600" height="600"></canvas>
-                <div class="resize-handle" id="canvasResizer" title="Изменить размер холста"></div>
+                <!-- 8 маркеров ресайза холста -->
+                <div class="canvas-resize-handle nw" data-edge="nw"></div>
+                <div class="canvas-resize-handle n"  data-edge="n"></div>
+                <div class="canvas-resize-handle ne" data-edge="ne"></div>
+                <div class="canvas-resize-handle e"  data-edge="e"></div>
+                <div class="canvas-resize-handle se" data-edge="se"></div>
+                <div class="canvas-resize-handle s"  data-edge="s"></div>
+                <div class="canvas-resize-handle sw" data-edge="sw"></div>
+                <div class="canvas-resize-handle w"  data-edge="w"></div>
             </div>
             
             <!-- Панель стикеров -->

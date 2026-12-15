@@ -318,3 +318,114 @@ button { cursor: pointer; border: none; background: none; font-family: inherit; 
     background-position: center;
     background-repeat: no-repeat;
 }
+
+/* =========================================
+   РЕДАКТОР МЕМОВ
+   ========================================= */
+.editor-layout { display: flex; height: calc(100vh - 90px); padding: 16px; gap: 16px; box-sizing: border-box; }
+.editor-layout .panel { background: #fff; border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); display: flex; flex-direction: column; border: 1px solid var(--border-color); }
+
+.editor-layout .toolbar-left { width: 72px; align-items: center; padding: 16px 0; gap: 8px; flex-shrink: 0; z-index: 10; }
+.editor-layout .tool-btn { width: 48px; height: 48px; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; color: var(--text-muted); transition: all 0.2s; cursor: pointer; background: transparent; border: none; font-size: 18px; }
+.editor-layout .tool-btn:hover { background: #FCE6FF; color: var(--color-purple); }
+.editor-layout .tool-btn.active { background: var(--color-purple); color: #fff; box-shadow: 0 4px 12px rgba(228, 98, 251, 0.4); }
+.editor-layout .divider-h { width: 32px; height: 1px; background: var(--border-color); margin: 8px 0; }
+
+.editor-layout .flex-center-col { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+.editor-layout .editor-top-bar { display: flex; justify-content: center; align-items: center; padding-bottom: 4px; }
+.editor-layout .project-title-input { font-size: 24px; font-weight: 700; text-align: center; border: none; outline: none; background: transparent; width: 100%; max-width: 400px; color: var(--text-main); border-bottom: 2px solid transparent; transition: 0.2s; }
+.editor-layout .project-title-input:focus { border-bottom-color: var(--color-purple); }
+.editor-layout .canvas-size-line { text-align: center; font-size: 13px; color: var(--text-muted); margin-bottom: 6px; }
+
+.editor-layout .canvas-area {
+    flex: 1; display: flex; overflow: auto;
+    border-radius: var(--radius-lg); background: #E1E4E8; padding: 40px;
+}
+.editor-layout .canvas-wrapper {
+    background: #fff; box-shadow: 0 10px 30px rgba(0,0,0,0.2); position: relative;
+    transform-origin: top left; transition: transform 0.1s ease-out;
+    margin: auto;
+}
+.editor-layout #memeCanvas { display: block; cursor: default; }
+.editor-layout #memeCanvas.movable { cursor: move; }
+.editor-layout #memeCanvas.drawing { cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>') 2 22, crosshair; }
+.editor-layout #memeCanvas.crosshair { cursor: crosshair; }
+
+.editor-layout .canvas-resize-handle {
+    position: absolute; width: 12px; height: 12px; background: var(--color-purple);
+    border: 2px solid #fff; border-radius: 3px; z-index: 30;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+}
+.editor-layout .canvas-resize-handle.nw { left: -6px; top: -6px; cursor: nwse-resize; }
+.editor-layout .canvas-resize-handle.n  { left: 50%; top: -6px; transform: translateX(-50%); cursor: ns-resize; }
+.editor-layout .canvas-resize-handle.ne { right: -6px; top: -6px; cursor: nesw-resize; }
+.editor-layout .canvas-resize-handle.e  { right: -6px; top: 50%; transform: translateY(-50%); cursor: ew-resize; }
+.editor-layout .canvas-resize-handle.se { right: -6px; bottom: -6px; cursor: nwse-resize; }
+.editor-layout .canvas-resize-handle.s  { left: 50%; bottom: -6px; transform: translateX(-50%); cursor: ns-resize; }
+.editor-layout .canvas-resize-handle.sw { left: -6px; bottom: -6px; cursor: nesw-resize; }
+.editor-layout .canvas-resize-handle.w  { left: -6px; top: 50%; transform: translateY(-50%); cursor: ew-resize; }
+
+.editor-layout .panel-right { width: 340px; flex-shrink: 0; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
+.editor-layout .panel-section { background: #fff; border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); padding: 20px; border: 1px solid var(--border-color); }
+.editor-layout .section-title { font-size: 16px; font-weight: 700; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; }
+
+.editor-layout .prop-group { margin-bottom: 16px; }
+.editor-layout .prop-label { font-size: 13px; font-weight: 600; color: var(--text-muted); margin-bottom: 8px; display: block; }
+.editor-layout .input-text, .editor-layout .input-select { width: 100%; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 8px; font-family: inherit; font-size: 14px; outline: none; box-sizing: border-box; }
+.editor-layout .input-text:focus, .editor-layout .input-select:focus { border-color: var(--color-purple); }
+.editor-layout .prop-row { display: flex; gap: 8px; align-items: flex-end; }
+.editor-layout .input-color-wrapper { width: 40px; height: 40px; border-radius: 8px; border: 1px solid var(--border-color); overflow: hidden; padding: 2px; cursor: pointer; flex-shrink: 0; }
+.editor-layout .input-color { width: 100%; height: 100%; border: none; cursor: pointer; padding: 0; }
+
+.editor-layout .layer-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 8px; background: #F8F9FA; margin-bottom: 8px; border: 1px solid transparent; cursor: pointer; }
+.editor-layout .layer-item:hover { border-color: var(--border-color); }
+.editor-layout .layer-item.active { background: #FCE6FF; border-color: var(--color-purple); }
+.editor-layout .layer-name { font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 120px; }
+.editor-layout .layer-controls { display: flex; gap: 3px; }
+.editor-layout .btn-layer-ctrl { width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; border-radius: 4px; color: var(--text-muted); cursor: pointer; background: none; border: none; font-size: 12px; }
+.editor-layout .btn-layer-ctrl:hover { background: rgba(0,0,0,0.05); color: var(--text-main); }
+.editor-layout .layers-empty { color: var(--text-muted); font-size: 14px; text-align: center; padding: 20px 0; }
+
+.editor-layout .editor-save-bar { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.editor-layout .editor-save-status { font-size: 14px; font-weight: 600; min-width: 120px; }
+.editor-layout .btn-primary-custom { padding: 12px 28px; font-size: 15px; border-radius: 12px; background: var(--color-purple); color: #fff; font-weight: 700; border: none; cursor: pointer; text-decoration: none; display: inline-block; }
+.editor-layout .btn-primary-custom:hover { background: var(--color-purple-hover); }
+.editor-layout .btn-save-status-err { color: var(--danger-color); }
+.editor-layout .btn-save-status-ok { color: #0E9F6E; }
+
+.editor-layout .sticker-panel { position: absolute; top: 80px; left: 100px; background: #fff; border-radius: var(--radius-md); box-shadow: 0 10px 30px rgba(0,0,0,0.2); padding: 16px; display: none; z-index: 20; width: 360px; max-height: 400px; overflow-y: auto; }
+.editor-layout .sticker-panel.active { display: block; }
+.editor-layout .sticker-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+.editor-layout .sticker-item { position: relative; width: 70px; height: 70px; display: flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 8px; transition: 0.2s; background: #F8F9FA; padding: 6px; }
+.editor-layout .sticker-item:hover { background: #FCE6FF; transform: scale(1.05); }
+.editor-layout .sticker-item img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.editor-layout .empty-stickers { text-align: center; color: var(--text-muted); font-size: 14px; padding: 20px; }
+.editor-layout .empty-pad { padding: 8px 0; }
+.editor-layout .sticker-section-title { font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin: 12px 0 4px; }
+.editor-layout .sticker-upload-btn { padding: 6px 12px; border-radius: 8px; border: 1px solid var(--color-purple); background: #FCE6FF; color: var(--color-purple); font-weight: 600; font-size: 13px; cursor: pointer; }
+.editor-layout .sticker-upload-btn:hover { background: var(--color-purple); color: #fff; }
+.editor-layout .sticker-del { position: absolute; top: -4px; right: -4px; width: 20px; height: 20px; border-radius: 50%; border: none; background: var(--danger-color, #ff4757); color: #fff; font-size: 14px; line-height: 1; cursor: pointer; display: none; align-items: center; justify-content: center; padding: 0; }
+.editor-layout .sticker-item:hover .sticker-del { display: flex; }
+
+.editor-layout .sticker-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.editor-layout .sticker-head-title { font-weight: 700; }
+.editor-layout .template-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.editor-layout .template-head-title { font-weight: 700; white-space: nowrap; }
+.editor-layout .template-search { flex: 1; min-width: 120px; padding: 6px 10px; }
+
+.editor-layout .btn-download { padding: 12px 32px; font-size: 16px; border-radius: 12px; background: linear-gradient(135deg, #fdaf09, #f59e0b); color: #4A2C00; font-weight: 800; border: none; cursor: pointer; box-shadow: 0 4px 15px rgba(253, 175, 9, 0.4); transition: 0.2s; display: flex; align-items: center; gap: 8px; }
+.editor-layout .btn-download:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(253, 175, 9, 0.6); }
+.editor-layout .btn-new-layer { width: 100%; margin-bottom: 10px; padding: 8px; border-radius: 8px; border: 1px dashed var(--color-purple); background: #FCE6FF; color: var(--color-purple); font-weight: 600; cursor: pointer; }
+.editor-layout .tool-btn-emoji { font-size: 20px; }
+.editor-layout .tool-btn-small { font-size: 10px; }
+.editor-layout .props-hint { color: var(--text-muted); font-size: 14px; }
+
+.editor-layout input[type="range"] {
+    height: 22px;
+    cursor: pointer;
+    accent-color: var(--color-purple);
+}
+.editor-layout input[type="range"]:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
