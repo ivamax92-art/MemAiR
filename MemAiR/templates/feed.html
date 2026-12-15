@@ -2,86 +2,82 @@
 {% block title %}Лента мемов — MemAiR{% endblock %}
 
 {% block content %}
-<div class="main-container">
+<main class="main-container">
     <div class="page-header">
-        <h1 class="page-title">Лента мемов</h1>
-        <div style="display: flex; gap: 10px;">
-            <a href="{{ url_for('feed', sort='fresh') }}" class="btn-rate filter-link {% if current_sort == 'fresh' %}active{% endif %}">Свежие</a>
-            <a href="{{ url_for('feed', sort='popular') }}" class="btn-rate filter-link {% if current_sort == 'popular' %}active{% endif %}">Популярные</a>
-            <a href="{{ url_for('feed', sort='ai') }}" class="btn-rate filter-link {% if current_sort == 'ai' %}active{% endif %}">Топ AI</a>
+        <img src="{{ url_for('static', filename='images/lentamemov.png') }}" alt="Лента мемов" class="page-title-img">
+        <div style="display: flex; gap: 8px; background: rgba(255,255,255,0.6); padding: 6px; border-radius: var(--radius-md); backdrop-filter: blur(5px);">
+            <a href="{{ url_for('feed', sort='fresh') }}" class="btn-rate filter-link {{ 'active' if current_sort == 'fresh' else '' }}">Свежие</a>
+            <a href="{{ url_for('feed', sort='popular') }}" class="btn-rate filter-link {{ 'active' if current_sort == 'popular' else '' }}">Популярные</a>
+            <a href="{{ url_for('feed', sort='ai') }}" class="btn-rate filter-link {{ 'active' if current_sort == 'ai' else '' }}">Топ AI</a>
         </div>
     </div>
 
-    {% with messages = get_flashed_messages() %}
-      {% if messages %}
-        {% for message in messages %}
-          <div style="background:#FCE6FF; color:#e462fb; padding:10px; border-radius:8px; margin-bottom:16px;">{{ message }}</div>
-        {% endfor %}
-      {% endif %}
-    {% endwith %}
-
-    <div class="meme-grid" id="memeGrid">
-        {% for item in items %}
-        <div class="meme-card" data-meme-id="{{ item.id }}">
-            <div class="ai-badge {% if item.score >= 80 %}high{% else %}medium{% endif %}">{{ item.score }}/100</div>
-            <div class="meme-image-wrapper" data-src="{{ item.image_url }}">
-                {% if item.image_url %}
-                    <img src="{{ item.image_url }}" alt="{{ item.title }}" class="meme-image">
-                {% else %}
-                    <div style="color:#aaa;">Нет картинки</div>
-                {% endif %}
+    <div class="meme-grid">
+        {% for p in items %}
+        <article class="meme-card">
+            {% if p.score >= 90 %}
+                <div class="ai-badge high" style="border-color: #f59e0b; color: #b45309; background: #fef3c7;">🏆 {{ p.score }}/100</div>
+            {% elif p.score >= 70 %}
+                <div class="ai-badge high">🔥 {{ p.score }}/100</div>
+            {% elif p.score >= 50 %}
+                <div class="ai-badge medium">😐 {{ p.score }}/100</div>
+            {% else %}
+                <div class="ai-badge medium" style="color: #8A94A6; border-color: #8A94A6; background: #f1f3f5;">💩 {{ p.score }}/100</div>
+            {% endif %}
+            
+            <div class="meme-image-wrapper" data-src="{{ p.image_url }}">
+                <img src="{{ p.image_url }}" alt="{{ p.title }}" class="meme-image">
             </div>
+            
             <div class="meme-author">
-                <div class="author-avatar-sm">{{ item.author[0]|upper if item.author else '?' }}</div>
-                <div class="author-name">{{ item.author }}</div>
-            </div>
-            <div class="interaction-bar">
-                <button class="btn-rate vote-btn" data-meme="{{ item.id }}" data-value="1">
-                    👍 <span class="likes">{{ item.likes }}</span>
-                </button>
-                <button class="btn-rate vote-btn" data-meme="{{ item.id }}" data-value="-1">
-                    👎 <span class="dislikes">{{ item.dislikes }}</span>
-                </button>
-                {% if user and item.author == user.name %}
-                <button class="btn-rate delete-meme-btn" data-meme="{{ item.id }}" title="Удалить мой мем" style="color: var(--danger-color);">
-                    🗑
-                </button>
+                {% if p.author_avatar %}
+                    <div class="author-avatar-sm" style="background-image: url('{{ p.author_avatar }}'); background-size: cover; background-position: center; border: none;"></div>
+                {% else %}
+                    <div class="author-avatar-sm">{{ p.author[0]|upper }}</div>
                 {% endif %}
+                <span class="author-name">{{ p.author }}</span>
             </div>
-        </div>
-        {% else %}
-        <div style="text-align:center; padding: 40px; color: var(--text-muted);">Пока нет опубликованных мемов.</div>
+            
+            <div class="interaction-bar" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 16px 16px;">
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <button type="button" class="btn-rate vote-btn {{ 'active like' if p.my_vote == 1 else '' }}"
+                            data-meme="{{ p.id }}" data-value="1" title="Нравится">
+                        👍 <span class="vote-count likes">{{ p.likes }}</span>
+                    </button>
+                    <button type="button" class="btn-rate vote-btn {{ 'active dislike' if p.my_vote == -1 else '' }}"
+                            data-meme="{{ p.id }}" data-value="-1" title="Не нравится">
+                        👎 <span class="vote-count dislikes">{{ p.dislikes }}</span>
+                    </button>
+                </div>
+
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <form method="post" action="{{ url_for('report_meme', meme_id=p.id) }}" style="margin: 0;">
+                        <button class="btn-rate" type="submit" title="Отправить жалобу на мем"
+                                style="padding: 6px 12px; font-size: 13px;">
+                            Пожаловаться
+                        </button>
+                    </form>
+
+                    {% if p.image_url %}
+                    <a href="{{ p.image_url }}" download="meme_{{ p.id }}.png"
+                       style="display: inline-flex; align-items: center; justify-content: center; padding: 0; background: transparent; border: none;"
+                       title="Скачать мем">
+                        <img src="{{ url_for('static', filename='images/skachat.png') }}"
+                             alt="Скачать"
+                             style="height: 56px; width: auto; object-fit: contain; transition: transform 0.2s;">
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+            
+        </article>
         {% endfor %}
     </div>
-</div>
+</main>
 
-<!-- Лайтбокс -->
+<!-- Модальное окно (Лайтбокс) -->
 <div id="memeLightbox" class="lightbox">
     <span class="close-btn">&times;</span>
-    <img id="lightboxImg" class="lightbox-content" src="" alt="Meme">
+    <img class="lightbox-content" id="lightboxImg" src="" alt="Просмотр мема">
 </div>
-
-<script>
-document.addEventListener('DOMContentLoaded', () => {
-    // Удаление мема из ленты (для автора)
-    document.querySelectorAll('.delete-meme-btn').forEach(btn => {
-        btn.addEventListener('click', async () => {
-            const memeId = btn.dataset.meme;
-            if (!confirm('Удалить этот мем?')) return;
-            try {
-                const resp = await fetch(`/content/memes/${memeId}`, { method: 'DELETE' });
-                if (resp.ok || resp.status === 204) {
-                    const card = btn.closest('.meme-card');
-                    if (card) card.remove();
-                } else {
-                    const data = await resp.json().catch(() => ({}));
-                    alert(data.error || 'Не удалось удалить мем');
-                }
-            } catch (e) {
-                alert('Ошибка соединения');
-            }
-        });
-    });
-});
-</script>
 {% endblock %}
