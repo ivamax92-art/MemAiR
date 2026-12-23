@@ -1,0 +1,32 @@
+/* =========================================
+   3. ЛЕНТА МЕМОВ (FEED)
+   ========================================= */
+.meme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 28px; }
+.meme-card { background: var(--card-bg); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow-sm); transition: 0.3s; display: flex; flex-direction: column; position: relative; border: 1px solid rgba(228, 98, 251, 0.1); }
+.meme-card:hover { transform: translateY(-6px); box-shadow: var(--shadow-hover); }
+.ai-badge { position: absolute; top: 16px; right: 16px; background: rgba(255, 255, 255, 0.95); padding: 6px 12px; border-radius: 20px; font-size: 14px; font-weight: 700; z-index: 10; }
+.ai-badge.high { color: var(--success-color); border: 1px solid var(--success-color); }
+.ai-badge.medium { color: #F39C12; border: 1px solid #F39C12; }
+.meme-image-wrapper { width: 100%; height: 320px; background: #F8F9FA; display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: pointer; }
+.meme-image { width: 100%; height: 100%; object-fit: cover; transition: transform 0.4s; }
+.meme-card:hover .meme-image { transform: scale(1.08); }
+.meme-author { padding: 16px 16px 8px; display: flex; align-items: center; gap: 10px; }
+.author-avatar-sm { width: 28px; height: 28px; border-radius: 50%; background: #FCE6FF; border: 1px solid var(--color-purple); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; color: var(--color-purple); background-size: cover; background-position: center; flex-shrink: 0;}
+.author-name { font-size: 15px; font-weight: 600; }
+.interaction-bar { padding: 8px 16px 16px; display: flex; align-items: center; justify-content: space-between; margin-top: auto; }
+.btn-rate { display: flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: var(--radius-md); font-size: 15px; font-weight: 600; color: var(--text-muted); background: #F4F5F7; cursor: pointer; text-decoration: none; border: none; }
+.btn-rate:hover { background: #E1E4E8; }
+.btn-rate.active { background: #FCE6FF; color: var(--color-purple); }
+.btn-rate.active.like { background: rgba(0, 184, 148, 0.12); color: var(--success-color); }
+.btn-rate.active.dislike { background: rgba(255, 71, 87, 0.12); color: var(--danger-color); }
+.filter-link { text-decoration: none; }
+.filter-link.active { background: var(--card-bg); color: var(--color-purple); box-shadow: var(--shadow-sm); }
+
+/* Лайтбокс */
+.lightbox { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.85); backdrop-filter: blur(5px); align-items: center; justify-content: center; opacity: 0; transition: opacity 0.3s ease; }
+.lightbox.active { display: flex; opacity: 1; }
+.lightbox-content { max-width: 90%; max-height: 90vh; object-fit: contain; border-radius: 8px; box-shadow: 0 0 40px rgba(0,0,0,0.5); transform: scale(0.95); transition: transform 0.3s ease; }
+.lightbox.active .lightbox-content { transform: scale(1); }
+.close-btn { position: absolute; top: 30px; right: 40px; color: #fff; font-size: 40px; font-weight: bold; cursor: pointer; transition: color 0.3s; line-height: 1; }
+.close-btn:hover { color: var(--color-purple); }
+

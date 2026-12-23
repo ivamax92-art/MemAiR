@@ -1,0 +1,40 @@
+/* =========================================
+   1. ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ И СБРОС
+   ========================================= */
+:root {
+    --color-purple: #e462fb; 
+    --color-purple-hover: #c94de0; 
+    --color-orange: #fdaf09;
+    --color-orange-hover: #e59b00;
+    --bg-color: #FAFAFC;
+    --card-bg: #FFFFFF;
+    --text-main: #2D3436;
+    --text-muted: #636E72;
+    --border-color: #E1E4E8;
+    --success-color: #00B894; 
+    --danger-color: #FF4757;  
+    --radius-md: 12px;
+    --radius-lg: 20px;
+    --shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.04);
+    --shadow-hover: 0 8px 24px rgba(228, 98, 251, 0.2);
+    --font-family: 'Rubik', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+    font-family: var(--font-family);
+    background-image: url('../images/osnova_fon.png'); /* Обратите внимание на ../ */
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
+    background-color: #F8F9FA; 
+    color: var(--text-main);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+}
+
+a { text-decoration: none; color: inherit; }
+button { cursor: pointer; border: none; background: none; font-family: inherit; }
+

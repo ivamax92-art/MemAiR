@@ -1,0 +1,62 @@
+/* =========================================
+   2. ШАПКА (HEADER)
+   ========================================= */
+.header {
+    background: rgba(255, 255, 255, 0.85); 
+    backdrop-filter: blur(12px);
+    border-bottom: 2px solid transparent;
+    border-image: linear-gradient(to right, var(--color-orange), var(--color-purple)) 1;
+    position: sticky; top: 0; z-index: 100;
+    padding: 0 32px; height: 90px; 
+    display: flex; align-items: center; justify-content: space-between;
+    box-shadow: 0 4px 20px rgba(228, 98, 251, 0.05);
+}
+.header-left { display: flex; align-items: center; gap: 40px; }
+.logo-link { transition: 0.3s; }
+.logo-link:hover { transform: scale(1.05); filter: drop-shadow(0 0 12px rgba(253, 175, 9, 0.6)); }
+.logo-img { height: 80px; width: auto; object-fit: contain; }
+
+.nav-links { display: flex; gap: 32px; align-items: center; }
+
+/* --- СТИЛИ ДЛЯ КНОПКИ AI-ФУНКЦИОНАЛА --- */
+.btn-ai-img { 
+    display: flex; 
+    align-items: center; 
+    transition: 0.3s; 
+}
+.btn-ai-img img { 
+    height: 70px; /* Высота картинки AI-функционала */
+    width: auto; 
+    object-fit: contain; 
+}
+.btn-ai-img:hover { 
+    transform: translateY(-2px) scale(1.03); 
+    filter: drop-shadow(0 0 12px rgba(253, 175, 9, 0.6)); 
+}
+/* --------------------------------------- */
+
+.header-right { display: flex; align-items: center; gap: 20px; }
+.btn-create-img { transition: 0.3s; }
+.btn-create-img:hover { transform: translateY(-2px) scale(1.03); filter: drop-shadow(0 0 12px rgba(253, 175, 9, 0.6)); }
+.btn-create-img img { height: 65px; width: auto; object-fit: contain; }
+
+/* Меню пользователя */
+.user-menu-wrapper { position: relative; padding-bottom: 15px; margin-bottom: -15px; }
+.user-avatar { width: 44px; height: 44px; border-radius: 50%; background: #FCE6FF; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; color: var(--color-purple); border: 2px solid var(--color-purple); background-size: cover; background-position: center; }
+.dropdown { opacity: 0; visibility: hidden; transition: 0.3s; transition-delay: 0.5s; position: absolute; right: 0; top: 45px; background: #fff; min-width: 200px; border-radius: var(--radius-md); box-shadow: var(--shadow-hover); padding: 10px; border: 1px solid var(--border-color); z-index: 1000; }
+.user-menu-wrapper:hover .dropdown { opacity: 1; visibility: visible; transition-delay: 0s; }
+.dropdown b { display: block; padding: 8px 12px; border-bottom: 1px solid #eee; margin-bottom: 5px; }
+.dropdown a { display: block; padding: 10px 12px; color: var(--text-muted); border-radius: 8px; }
+.dropdown a:hover { background: #FCE6FF; color: var(--color-purple); }
+
+/* Контейнеры */
+.main-container { max-width: 1200px; margin: 40px auto; padding: 0 24px; }
+.page-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 32px; }
+.page-title-img { 
+    height: 78px; 
+    width: auto; 
+    max-width: 100%;
+    object-fit: contain;
+    display: block;
+}
+
